@@ -1,1 +1,52 @@
-[]
+[
+  {
+    "id": "ELV-88228",
+    "username": "babahbahahah",
+    "nickname": "hahahahhahaha",
+    "contact": "havahahh@gmail.com",
+    "password": "qjhs",
+    "avatar": "👑",
+    "joined": "28/11/2026",
+    "loginCount": 1,
+    "lastLoginAt": "2026-11-28T16:37:30.452Z"
+  },
+  {
+    "id": "ELV-63090",
+    "username": "ppppp",
+    "nickname": "samid",
+    "contact": "Satrio@gmail.com",
+    "password": "dimas111",
+    "avatar": "👑",
+    "joined": "29/11/2026",
+    "loginCount": 1,
+    "lastLoginAt": "2026-11-28T17:42:20.223Z",
+    "lastSeenAt": "2026-11-28T18:00:34.766Z",
+    "currentGame": ""
+  },
+  {
+    "id": "ELV-71146",
+    "username": "Samid11",
+    "nickname": "Samid11",
+    "contact": "Samid@gmail.com",
+    "password": "samid1234",
+    "avatar": "🐉",
+    "joined": "29/11/2026",
+    "loginCount": 1,
+    "lastLoginAt": "2026-11-28T17:43:45.773Z"
+  },
+  {
+    "id": "ELV-94234",
+    "username": "Beva",
+    "nickname": "Beva",
+    "contact": "ahah",
+    "password": "Beva",
+    "avatar": "👑",
+    "joined": "29/11/2026",
+    "loginCount": 6,
+    "lastLoginAt": "2026-11-28T18:22:29.064Z",
+    "lastSeenAt": "2026-11-28T18:22:29.064Z",
+    "currentGame": "",
+    "isOnline": true,
+    "lastOfflineAt": "2026-11-28T18:17:22.831Z"
+  }
+]

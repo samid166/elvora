@@ -6,3 +6,6 @@ uploads/
 converted_tmp/
 downloads_tmp/
 data/db.json
+
+.run/
+*.bak*

@@ -1205,6 +1205,27 @@ html[data-theme="light"] #volt-focus-modal .btn {
 </style>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&display=swap" />
+<script>/* ELVORA_CLIENT_DB_SYNC_START */
+(function() {
+  fetch("/api/elvora-db").then((r) => r.json()).then((res) => {
+    if (!res || !res.ok || !res.db || !Array.isArray(res.db.users)) return;
+    const srvUsers = res.db.users;
+    for (const k of Object.keys(localStorage || {})) {
+      if (/users/i.test(k)) {
+        try {
+          const cur = JSON.parse(localStorage.getItem(k) || "[]");
+          if (Array.isArray(cur)) {
+            const map = new Map();
+            cur.forEach((u) => { if (u && u.username) map.set(String(u.username).trim().toLowerCase(), u); });
+            srvUsers.forEach((u) => { if (u && u.username) map.set(String(u.username).trim().toLowerCase(), u); });
+            localStorage.setItem(k, JSON.stringify(Array.from(map.values())));
+          }
+        } catch (_) {}
+      }
+    }
+  }).catch(() => {});
+})();
+/* ELVORA_CLIENT_DB_SYNC_END */</script>
 </head>
 <body>
 
@@ -9333,7 +9354,26 @@ document.addEventListener("click", function (e) {
             syncHud();
             renderProfileView();
           } else {
-            const found = users.find((x) => String(x.username || "").toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            let found = users.find((x) => String(x.username || "").trim().toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            if (!found) {
+              fetch("/api/elvora-auth-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: uIn, password: pIn })
+              }).then((r) => r.json()).then((d) => {
+                if (d && d.ok && d.user) {
+                  try {
+                    const nextList = Array.isArray(d.users) ? d.users : users.concat([d.user]);
+                    saveUsers(nextList);
+                    if (typeof setCurrentUser === "function") setCurrentUser(d.user);
+                    else localStorage.setItem("elvora_current_user", JSON.stringify(d.user));
+                    if (typeof renderAuth === "function") renderAuth();
+                    if (typeof updateHeaderChip === "function") updateHeaderChip();
+                  } catch (_) {}
+                  location.reload();
+                }
+              }).catch(() => {});
+            }
             if (!found) {
               authFeedback = "Akun belum terdaftar atau password salah.";
               renderProfileView();
@@ -14113,7 +14153,26 @@ document.addEventListener("click", function (e) {
             syncHud();
             renderProfileView();
           } else {
-            const found = users.find((x) => String(x.username || "").toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            let found = users.find((x) => String(x.username || "").trim().toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            if (!found) {
+              fetch("/api/elvora-auth-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: uIn, password: pIn })
+              }).then((r) => r.json()).then((d) => {
+                if (d && d.ok && d.user) {
+                  try {
+                    const nextList = Array.isArray(d.users) ? d.users : users.concat([d.user]);
+                    saveUsers(nextList);
+                    if (typeof setCurrentUser === "function") setCurrentUser(d.user);
+                    else localStorage.setItem("elvora_current_user", JSON.stringify(d.user));
+                    if (typeof renderAuth === "function") renderAuth();
+                    if (typeof updateHeaderChip === "function") updateHeaderChip();
+                  } catch (_) {}
+                  location.reload();
+                }
+              }).catch(() => {});
+            }
             if (!found) {
               authFeedback = "Akun belum terdaftar atau password salah.";
               renderProfileView();
@@ -18902,7 +18961,26 @@ document.addEventListener("click", function (e) {
             syncHud();
             renderProfileView();
           } else {
-            const found = users.find((x) => String(x.username || "").toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            let found = users.find((x) => String(x.username || "").trim().toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            if (!found) {
+              fetch("/api/elvora-auth-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: uIn, password: pIn })
+              }).then((r) => r.json()).then((d) => {
+                if (d && d.ok && d.user) {
+                  try {
+                    const nextList = Array.isArray(d.users) ? d.users : users.concat([d.user]);
+                    saveUsers(nextList);
+                    if (typeof setCurrentUser === "function") setCurrentUser(d.user);
+                    else localStorage.setItem("elvora_current_user", JSON.stringify(d.user));
+                    if (typeof renderAuth === "function") renderAuth();
+                    if (typeof updateHeaderChip === "function") updateHeaderChip();
+                  } catch (_) {}
+                  location.reload();
+                }
+              }).catch(() => {});
+            }
             if (!found) {
               authFeedback = "Akun belum terdaftar atau password salah.";
               renderProfileView();
@@ -23679,7 +23757,26 @@ document.addEventListener("click", function (e) {
             syncHud();
             renderProfileView();
           } else {
-            const found = users.find((x) => String(x.username || "").toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            let found = users.find((x) => String(x.username || "").trim().toLowerCase() === uIn.toLowerCase() && String(x.password || "") === pIn);
+            if (!found) {
+              fetch("/api/elvora-auth-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: uIn, password: pIn })
+              }).then((r) => r.json()).then((d) => {
+                if (d && d.ok && d.user) {
+                  try {
+                    const nextList = Array.isArray(d.users) ? d.users : users.concat([d.user]);
+                    saveUsers(nextList);
+                    if (typeof setCurrentUser === "function") setCurrentUser(d.user);
+                    else localStorage.setItem("elvora_current_user", JSON.stringify(d.user));
+                    if (typeof renderAuth === "function") renderAuth();
+                    if (typeof updateHeaderChip === "function") updateHeaderChip();
+                  } catch (_) {}
+                  location.reload();
+                }
+              }).catch(() => {});
+            }
             if (!found) {
               authFeedback = "Akun belum terdaftar atau password salah.";
               renderProfileView();
@@ -26461,5 +26558,244 @@ document.addEventListener("click", function (e) {
 })();
 </script>
 <!-- ELVORA_BGM_PATCH_END -->
+
+<style id="elvora-all-menus-fix">
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  main {
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-panel, .tab-panel.active {
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .box, .card, .modal-card, #tab-materi .box {
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+  }
+  .modal-card, #volt-nav-modal > .card, #volt-ws-modal > .card, #volt-focus-modal > .card {
+    max-height: 85dvh;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .md-content, #summary-output, #mindmap-output, #vl-diagram, #cf-box-out, #elv-dl-result, #elv-conv-result {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .md-content table, table {
+    display: block;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #chat-box, #ngobrol-box, #oral-history-list, #quiz-list, #mj-icons-wrap {
+    min-height: 0;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .elvora-marquee-badge {
+    max-width: 84px;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+  }
+</style>
+
+<style id="elvora-btn-steady-fix">
+  #tab-materi .box button,
+  button[onclick*="Rangkum"],
+  button[onclick*="rangkum"],
+  button[onclick*="Hapus"],
+  button[onclick*="hapus"],
+  button[onclick*="Clear"],
+  button[onclick*="clear"] {
+    animation: none !important;
+    transform: none !important;
+  }
+  #tab-materi .box button:active,
+  button[onclick*="Rangkum"]:active,
+  button[onclick*="Hapus"]:active {
+    transform: scale(0.98) !important;
+  }
+</style>
+<script>/* ELVORA_INSTANT_PRESENCE_CLIENT_START */
+(function() {
+  let currentGameTitle = "";
+
+  function findUser() {
+    try {
+      const rawSess = localStorage.getItem("elvora_mw_session");
+      if (rawSess) {
+        const s = JSON.parse(rawSess);
+        if (s && (s.username || s.nickname)) {
+          return {
+            username: String(s.username || s.nickname).trim(),
+            nickname: String(s.nickname || s.username).trim(),
+            avatar: String(s.avatar || "👑")
+          };
+        }
+      }
+    } catch (_) {}
+
+    try {
+      for (const k of Object.keys(localStorage || {})) {
+        if (/user|auth|profile|elvora|account|session/i.test(k)) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const obj = JSON.parse(raw);
+            const u = obj && (obj.user || obj.currentUser || obj);
+            if (u && (u.username || u.nickname)) {
+              return {
+                username: String(u.username || u.nickname).trim(),
+                nickname: String(u.nickname || u.username).trim(),
+                avatar: String(u.avatar || "👑")
+              };
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function isInSlotMode() {
+    const hashAndQuery = (location.hash + " " + location.search + " " + location.pathname).toLowerCase();
+    if (/slot|game|lobby|mw|casino|pg|pragmatic/i.test(hashAndQuery)) return true;
+
+    const slotVisible = Array.from(document.querySelectorAll("[id*=slot i], [class*=slot i], [id*=lobby i], [class*=lobby i], [id*=mw- i], [class*=mw_ i], .elvora-mw-card")).some((el) => {
+      const st = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return st.display !== "none" && st.visibility !== "hidden" && rect.width > 120 && rect.height > 120;
+    });
+    if (slotVisible) return true;
+
+    const aiVisible = Array.from(document.querySelectorAll("[id*=chat i], [id*=ai- i], [class*=chat- i], [class*=ai-panel i], textarea, #prompt-input")).some((el) => {
+      const st = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return st.display !== "none" && st.visibility !== "hidden" && rect.width > 180 && rect.height > 80;
+    });
+    if (aiVisible) return false;
+
+    const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : "").toLowerCase();
+    if (bodyTxt.includes("elvora slot") && !bodyTxt.includes("elvora ai")) return true;
+    return false;
+  }
+
+  function extractFullGameName(el) {
+    if (!el) return "";
+    const explicit = el.getAttribute("data-title") || el.getAttribute("data-name");
+    if (explicit && explicit.trim()) return explicit.trim();
+    const titleNode = el.querySelector(".elvora-mw-card-title, .elvora-mw-title, h4, h3, strong, span");
+    if (titleNode && titleNode.textContent && titleNode.textContent.trim().length > 2) {
+      return titleNode.textContent.trim().replace(/\s+/g, " ");
+    }
+    const rawText = (el.textContent || "").trim().replace(/\s+/g, " ");
+    if (rawText && rawText.length <= 45) return rawText;
+    return (el.getAttribute("data-mw") || "").trim();
+  }
+
+  function sendOfflineBeaconOrFetch(u) {
+    currentGameTitle = "";
+    const payload = JSON.stringify({ username: u.username });
+    if (navigator.sendBeacon) {
+      try {
+        navigator.sendBeacon("/api/elvora-offline", new Blob([payload], { type: "application/json" }));
+        return;
+      } catch (_) {}
+    }
+    fetch("/api/elvora-offline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function syncPresenceByMode(gameOverride, clearGame) {
+    const u = findUser();
+    if (!u || !u.username) return;
+
+    if (!isInSlotMode()) {
+      sendOfflineBeaconOrFetch(u);
+      return;
+    }
+
+    if (clearGame) currentGameTitle = "";
+    else if (typeof gameOverride === "string" && gameOverride.trim()) currentGameTitle = gameOverride.trim();
+
+    fetch("/api/elvora-presence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: u.username,
+        nickname: u.nickname,
+        avatar: u.avatar,
+        currentGame: clearGame ? "" : currentGameTitle,
+        clearGame: Boolean(clearGame)
+      }),
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function markOffline() {
+    const u = findUser();
+    if (!u || !u.username) return;
+    sendOfflineBeaconOrFetch(u);
+  }
+
+  syncPresenceByMode("", false);
+  window.addEventListener("pageshow", () => syncPresenceByMode("", false));
+  window.addEventListener("focus", () => syncPresenceByMode("", false));
+  window.addEventListener("hashchange", () => syncPresenceByMode("", false));
+  window.addEventListener("popstate", () => syncPresenceByMode("", false));
+  window.addEventListener("pagehide", markOffline);
+  window.addEventListener("beforeunload", markOffline);
+
+  document.addEventListener("click", (ev) => {
+    const el = ev.target && ev.target.closest ? ev.target : null;
+    if (!el) return;
+
+    const txt = (el.textContent || "").toLowerCase();
+    const attr = ((el.id || "") + " " + (el.className || "")).toLowerCase();
+    if (/logout|keluar|sign\s*out|exit/.test(txt) || /logout|exit/.test(attr)) {
+      setTimeout(markOffline, 100);
+      return;
+    }
+
+    const closeBtn = el.closest("[id*=close], [class*=close], [data-close], #elvora-mw-back");
+    if (closeBtn && /stage|game|modal|mw|back/i.test((closeBtn.id || "") + " " + (closeBtn.className || ""))) {
+      syncPresenceByMode("", true);
+      return;
+    }
+
+    const gameCard = el.closest("[data-mw], .elvora-mw-card, .elvora-mw-recent-item");
+    if (gameCard) {
+      syncPresenceByMode(extractFullGameName(gameCard), false);
+      return;
+    }
+
+    setTimeout(() => syncPresenceByMode("", false), 120);
+  }, true);
+
+  setInterval(() => {
+    syncPresenceByMode("", false);
+  }, 2000);
+})();
+/* ELVORA_INSTANT_PRESENCE_CLIENT_END */</script>
 </body>
 </html>

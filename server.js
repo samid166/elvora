@@ -23,6 +23,13 @@ const GEMINI_MODELS = [
   'gemma-3-27b-it'
 ];
 
+const ONEAI_MODELS = [
+  'gpt-4o-mini',
+  'deepseek-chat',
+  'llama-3.3-70b-versatile'
+];
+
+
 const exhaustedMap = new Map();
 
 function isExhausted(key, model) {
@@ -68,9 +75,6 @@ function getAllApiKeys() {
     .filter(Boolean);
   const storedKeys = (db.apiKeys || []).map(k => k.trim()).filter(Boolean);
   const unique = [...new Set([...storedKeys, ...envKeys])];
-
-  const groqOnly = unique.filter(k => k.startsWith('gsk_'));
-  if (groqOnly.length > 0) return groqOnly;
   return unique;
 }
 
@@ -377,6 +381,92 @@ async function callGeminiSingle(apiKey, model, contents, systemInstruction, isJs
   throw err;
 }
 
+async function callOneAISingle(apiKey, model, contents, systemInstruction, maxTokens) {
+  const messages = [{ role: 'system', content: systemInstruction }];
+  for (const c of contents) {
+    const role = c.role === 'model' ? 'assistant' : 'user';
+    const textOnly = (c.parts || []).map(p => p.text).filter(Boolean);
+    if (textOnly.length > 0) {
+      messages.push({ role, content: textOnly.join('\n') });
+    }
+  }
+
+  const endpoints = [
+    'https://api.onionring.ai/gateway/chat/completions',
+    'https://api.onionring.ai/gateway/v1/chat/completions'
+  ];
+
+  let lastErr = null;
+  for (const url of endpoints) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.35,
+        max_tokens: maxTokens
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return data.choices?.[0]?.message?.content || data.output_text || '';
+    }
+    const err = new Error(data.error?.message || data.message || `OneAI HTTP ${res.status}`);
+    err.status = res.status;
+    lastErr = err;
+    if (res.status !== 404) throw err;
+  }
+  throw lastErr || new Error('OneAI endpoint tidak ditemukan');
+}
+
+async function callOneAISingle(apiKey, model, contents, systemInstruction, maxTokens) {
+  const messages = [{ role: 'system', content: systemInstruction }];
+  for (const c of contents) {
+    const role = c.role === 'model' ? 'assistant' : 'user';
+    const textOnly = (c.parts || []).map(p => p.text).filter(Boolean);
+    if (textOnly.length > 0) {
+      messages.push({ role, content: textOnly.join('\n') });
+    }
+  }
+
+  const endpoints = [
+    'https://api.onionring.ai/gateway/chat/completions',
+    'https://api.onionring.ai/gateway/v1/chat/completions'
+  ];
+
+  let lastErr = null;
+  for (const url of endpoints) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.35,
+        max_tokens: maxTokens
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return data.choices?.[0]?.message?.content || data.output_text || '';
+    }
+    const err = new Error(data.error?.message || data.message || `OneAI HTTP ${res.status}`);
+    err.status = res.status;
+    lastErr = err;
+    if (res.status !== 404) throw err;
+  }
+  throw lastErr || new Error('OneAI endpoint tidak ditemukan');
+}
+
 async function callAI(contents, systemInstruction, isJson = false, maxTokens = 1600) {
   const keys = getAllApiKeys();
   if (keys.length === 0) {
@@ -388,8 +478,10 @@ async function callAI(contents, systemInstruction, isJson = false, maxTokens = 1
 
   for (let kIdx = 0; kIdx < keys.length; kIdx++) {
     const apiKey = keys[kIdx];
+    const isOneAI = apiKey.startsWith('gk_');
     const isGroq = apiKey.startsWith('gsk_');
-    const modelList = isGroq ? GROQ_MODELS : GEMINI_MODELS;
+    const providerLabel = isOneAI ? 'OneAI' : (isGroq ? 'Groq' : 'Gemini');
+    const modelList = isOneAI ? ONEAI_MODELS : (isGroq ? GROQ_MODELS : GEMINI_MODELS);
 
     for (const model of modelList) {
       if (isExhausted(apiKey, model)) continue;
@@ -397,10 +489,12 @@ async function callAI(contents, systemInstruction, isJson = false, maxTokens = 1
 
       const t0 = Date.now();
       try {
-        console.log(`[AI] Memakai ${isGroq ? 'Groq' : 'Gemini'} (${model})...`);
-        const text = isGroq
-          ? await callGroqSingle(apiKey, model, contents, systemInstruction, maxTokens)
-          : await callGeminiSingle(apiKey, model, contents, systemInstruction, isJson, maxTokens);
+        console.log(`[AI] Memakai ${providerLabel} (${model})...`);
+        const text = isOneAI
+          ? await callOneAISingle(apiKey, model, contents, systemInstruction, maxTokens)
+          : (isGroq
+            ? await callGroqSingle(apiKey, model, contents, systemInstruction, maxTokens)
+            : await callGeminiSingle(apiKey, model, contents, systemInstruction, isJson, maxTokens));
 
         const sec = ((Date.now() - t0) / 1000).toFixed(1);
         console.log(`[AI] Sukses pakai ${model} dalam ${sec}s!`);
@@ -1395,14 +1489,18 @@ app.post("/api/elvora-login", (req, res) => {
     savedUser = Object.assign({}, prev, payload, {
       username: prev.username || uname,
       loginCount: Number(prev.loginCount || 0) + 1,
-      lastLoginAt: nowIso
+      lastLoginAt: nowIso,
+      isOnline: true,
+      lastSeenAt: nowIso
     });
     db.users[idx] = savedUser;
   } else {
     savedUser = Object.assign({}, payload, {
       username: uname,
       loginCount: 1,
-      lastLoginAt: nowIso
+      lastLoginAt: nowIso,
+      isOnline: true,
+      lastSeenAt: nowIso
     });
     db.users.push(savedUser);
   }
@@ -1419,23 +1517,119 @@ app.post("/api/elvora-login", (req, res) => {
 });
 
 
+/* ELVORA_ADMIN_PRESENCE_START */
+function __isUserOnline(u) {
+  if (!u || !u.lastSeenAt) return false;
+  const diff = Date.now() - Date.parse(u.lastSeenAt);
+  return !Number.isNaN(diff) && diff >= 0 && diff <= 25000;
+}
+
+app.post("/api/elvora-presence", (req, res) => {
+  const b = req.body || {};
+  const uname = String(b.username || "").trim();
+  if (!uname) return res.status(400).json({ ok: false, message: "username kosong" });
+  const lower = uname.toLowerCase();
+  const db = __readElvoraDb();
+  const nowIso = new Date().toISOString();
+  const idx = db.users.findIndex((u) => String(u.username || "").trim().toLowerCase() === lower);
+  const nextGame = typeof b.currentGame === "string" ? b.currentGame.trim() : "";
+  if (idx >= 0) {
+    const prev = db.users[idx];
+    db.users[idx] = Object.assign({}, prev, {
+      username: prev.username || uname,
+      nickname: b.nickname || prev.nickname || prev.username || uname,
+      avatar: b.avatar || prev.avatar || "👑",
+      lastSeenAt: nowIso,
+      isOnline: true,
+      isOnline: true,
+      currentGame: b.clearGame ? "" : (nextGame !== "" ? nextGame : (prev.currentGame || ""))
+    });
+  } else {
+    db.users.push({
+      username: uname,
+      nickname: b.nickname || uname,
+      avatar: b.avatar || "👑",
+      password: "",
+      contact: "",
+      loginCount: 0,
+      lastLoginAt: "",
+      lastSeenAt: nowIso,
+      isOnline: true,
+      isOnline: true,
+      currentGame: b.clearGame ? "" : nextGame
+    });
+  }
+  __writeElvoraDb(db);
+  res.json({ ok: true, nowIso });
+});
+
+app.post("/api/elvora-admin/update-user", (req, res) => {
+  const d = req.body || {};
+  const targetLower = String(d.originalUsername || d.username || "").trim().toLowerCase();
+  if (!targetLower) return res.status(400).json({ ok: false, message: "Username target wajib diisi" });
+  const db = __readElvoraDb();
+  const idx = db.users.findIndex((u) => String(u.username || "").trim().toLowerCase() === targetLower);
+  if (idx < 0) return res.status(404).json({ ok: false, message: "User tidak ditemukan" });
+
+  const prev = db.users[idx];
+  const updated = Object.assign({}, prev, {
+    username: d.username !== undefined ? String(d.username).trim() : prev.username,
+    nickname: d.nickname !== undefined ? String(d.nickname).trim() : prev.nickname,
+    contact: d.contact !== undefined ? String(d.contact).trim() : prev.contact,
+    password: d.password !== undefined ? String(d.password) : (prev.password || "")
+  });
+  db.users[idx] = updated;
+  __writeElvoraDb(db);
+  __writeElvoraUsersSafe(db.users);
+  res.json({ ok: true, user: updated });
+});
+
 app.get("/admin-db", (req, res) => {
   const db = __readElvoraDb();
-  const userRows = db.users.map((u, i) => `
-    <tr>
-      <td>${i + 1}</td>
-      <td>${u.avatar || "👑"} ${u.nickname || "-"} (@${u.username || "-"})</td>
-      <td>${u.contact || "-"}</td>
-      <td>${u.loginCount || 0}x</td>
-      <td>${u.lastLoginAt || "-"}</td>
-    </tr>
-  `).join("") || "<tr><td colspan='5'>Belum ada user tersimpan</td></tr>";
+  const esc = (v) => String(v === undefined || v === null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  const onlineCount = db.users.filter(__isUserOnline).length;
+  const playingCount = db.users.filter((u) => __isUserOnline(u) && u.currentGame).length;
+
+  const userRows = db.users.map((u, i) => {
+    const online = __isUserOnline(u);
+    const badge = online
+      ? `<span class="badge on">● ONLINE</span>`
+      : `<span class="badge off">○ OFFLINE</span>`;
+    const gameText = (online && u.currentGame) ? esc(u.currentGame) : "-";
+    const passVal = esc(u.password || "");
+    return `
+      <tr data-idx="${i}">
+        <td>${i + 1}</td>
+        <td>
+          <div>${esc(u.avatar || "👑")} <strong>${esc(u.nickname || "-")}</strong></div>
+          <div class="sub">@${esc(u.username || "-")}</div>
+        </td>
+        <td>${badge}<div class="sub">${u.lastSeenAt ? esc(u.lastSeenAt) : "-"}</div></td>
+        <td><span class="game-pill">${gameText}</span></td>
+        <td>
+          <div class="pass-wrap">
+            <span class="pass-mask" id="pm-${i}">${passVal ? "••••••••" : "(kosong)"}</span>
+            <span class="pass-plain" id="pp-${i}" style="display:none;">${passVal || "-"}</span>
+            <button type="button" class="btn-mini" onclick="togglePass(${i})">Lihat</button>
+          </div>
+        </td>
+        <td>${esc(u.contact || "-")}</td>
+        <td>${Number(u.loginCount || 0)}x</td>
+        <td><button type="button" class="btn-edit" onclick="openEdit(${i})">Edit</button></td>
+      </tr>
+    `;
+  }).join("") || "<tr><td colspan='8'>Belum ada user tersimpan</td></tr>";
 
   const logRows = db.loginLogs.map((l, i) => `
     <tr>
       <td>${i + 1}</td>
-      <td>${l.avatar || "👑"} ${l.nickname || l.username} (@${l.username})</td>
-      <td>${l.loginAt}</td>
+      <td>${esc(l.avatar || "👑")} ${esc(l.nickname || l.username)} (@${esc(l.username)})</td>
+      <td>${esc(l.loginAt)}</td>
     </tr>
   `).join("") || "<tr><td colspan='3'>Belum ada riwayat login</td></tr>";
 
@@ -1446,33 +1640,438 @@ app.get("/admin-db", (req, res) => {
   <title>Elvora Database Viewer</title>
   <style>
     body { font-family: sans-serif; background: #120826; color: #f8fafc; padding: 14px; margin: 0; }
-    h2 { color: #facc15; margin: 0 0 10px 0; font-size: 1.1rem; }
+    h2 { color: #facc15; margin: 0 0 6px 0; font-size: 1.1rem; }
     h3 { color: #e879f9; margin: 16px 0 8px 0; font-size: 0.95rem; }
-    .top { display: flex; justify-content: space-between; align-items: center; }
-    button { padding: 7px 12px; border-radius: 8px; border: 0; background: #9333ea; color: #fff; font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; background: #1d0e3b; border-radius: 10px; overflow: hidden; }
-    th, td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; }
+    .sub { font-size: 0.7rem; color: #cbd5e1; margin-top: 2px; word-break: break-all; }
+    .stats { font-size: 0.78rem; color: #e9d5ff; margin-bottom: 10px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    button { padding: 7px 12px; border-radius: 8px; border: 0; background: #9333ea; color: #fff; font-weight: bold; cursor: pointer; }
+    .btn-mini { padding: 4px 7px; font-size: 0.7rem; background: #3b0764; border: 1px solid #a855f7; }
+    .btn-edit { padding: 5px 9px; font-size: 0.72rem; background: #0284c7; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+    table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.76rem; background: #1d0e3b; }
+    th, td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; vertical-align: middle; }
     th { background: #2e1065; color: #fde047; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: bold; }
+    .badge.on { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge.off { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid #64748b; }
+    .game-pill { display: inline-block; padding: 3px 8px; border-radius: 7px; background: rgba(250, 204, 21, 0.14); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.35); }
+    .pass-wrap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #editModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 99; align-items: center; justify-content: center; padding: 14px; }
+    #editModal.open { display: flex; }
+    .modal-box { width: 100%; max-width: 380px; background: #1e0b3d; border: 1px solid #a855f7; border-radius: 12px; padding: 14px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.75rem; color: #e9d5ff; margin-bottom: 4px; }
+    .field input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #7e22ce; background: #0f051f; color: #fff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .btn-cancel { background: #475569; }
+    .btn-save { background: #16a34a; }
   </style>
 </head>
 <body>
   <div class="top">
-    <h2>Database Elvora (${db.users.length} User)</h2>
+    <div>
+      <h2>Database Elvora (${db.users.length} User)</h2>
+      <div class="stats">Online: <strong>${onlineCount}</strong> • Sedang Main Game: <strong>${playingCount}</strong></div>
+    </div>
     <button onclick="location.reload()">Refresh</button>
   </div>
+
   <h3>Daftar Akun Tersimpan</h3>
-  <table>
-    <tr><th>#</th><th>User</th><th>Kontak</th><th>Login</th><th>Terakhir Login</th></tr>
-    ${userRows}
-  </table>
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>#</th>
+        <th>User</th>
+        <th>Status</th>
+        <th>Game Aktif</th>
+        <th>Password</th>
+        <th>Kontak</th>
+        <th>Login</th>
+        <th>Aksi</th>
+      </tr>
+      ${userRows}
+    </table>
+  </div>
+
   <h3>Log Login Terbaru</h3>
-  <table>
-    <tr><th>#</th><th>User</th><th>Waktu Login</th></tr>
-    ${logRows}
-  </table>
+  <div class="table-wrap">
+    <table>
+      <tr><th>#</th><th>User</th><th>Waktu Login</th></tr>
+      ${logRows}
+    </table>
+  </div>
+
+  <div id="editModal" onclick="if(event.target===this)closeEdit()">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Edit Akun User</h3>
+      <input type="hidden" id="edOrigUsername">
+      <div class="field">
+        <label>Nickname</label>
+        <input type="text" id="edNickname">
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="edUsername">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="text" id="edPassword">
+      </div>
+      <div class="field">
+        <label>Kontak</label>
+        <input type="text" id="edContact">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeEdit()">Batal</button>
+        <button type="button" class="btn-save" onclick="saveEdit()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ELVORA_ADMIN_AUTOREFRESH */
+    setInterval(() => { const m = document.getElementById("editModal"); if (!m || !m.classList.contains("open")) location.reload(); }, 1500);
+    const USERS_DATA = ${JSON.stringify(db.users)};
+    function togglePass(idx) {
+      const m = document.getElementById("pm-" + idx);
+      const p = document.getElementById("pp-" + idx);
+      if (!m || !p) return;
+      const show = p.style.display === "none";
+      p.style.display = show ? "inline" : "none";
+      m.style.display = show ? "none" : "inline";
+    }
+    function openEdit(idx) {
+      const u = USERS_DATA[idx];
+      if (!u) return;
+      document.getElementById("edOrigUsername").value = u.username || "";
+      document.getElementById("edNickname").value = u.nickname || "";
+      document.getElementById("edUsername").value = u.username || "";
+      document.getElementById("edPassword").value = u.password || "";
+      document.getElementById("edContact").value = u.contact || "";
+      document.getElementById("editModal").classList.add("open");
+    }
+    function closeEdit() {
+      document.getElementById("editModal").classList.remove("open");
+    }
+    async function saveEdit() {
+      const body = {
+        originalUsername: document.getElementById("edOrigUsername").value,
+        nickname: document.getElementById("edNickname").value,
+        username: document.getElementById("edUsername").value,
+        password: document.getElementById("edPassword").value,
+        contact: document.getElementById("edContact").value
+      };
+      const res = await fetch("/api/elvora-admin/update-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        location.reload();
+      } else {
+        alert((data && data.message) || "Gagal menyimpan perubahan");
+      }
+    }
+  </script>
 </body>
 </html>`);
 });
+/* ELVORA_ADMIN_PRESENCE_END */
+
+/* ELVORA_DUAL_PORT_ADMIN_START */
+const __expressAdmin = require("express");
+const adminApp = __expressAdmin();
+const ADMIN_PORT = Number(process.env.ADMIN_PORT || 3001);
+adminApp.use(__expressAdmin.json());
+
+// Blokir /admin-db di port utama (3000) agar terpisah khusus di port admin (3001)
+app.use("/admin-db", (req, res) => {
+  res.status(404).send("Halaman tidak ditemukan.");
+});
+
+adminApp.post("/api/elvora-admin/update-user", (req, res) => {
+  const d = req.body || {};
+  const targetLower = String(d.originalUsername || d.username || "").trim().toLowerCase();
+  if (!targetLower) return res.status(400).json({ ok: false, message: "Username target wajib diisi" });
+  const db = __readElvoraDb();
+  const idx = db.users.findIndex((u) => String(u.username || "").trim().toLowerCase() === targetLower);
+  if (idx < 0) return res.status(404).json({ ok: false, message: "User tidak ditemukan" });
+
+  const prev = db.users[idx];
+  const updated = Object.assign({}, prev, {
+    username: d.username !== undefined ? String(d.username).trim() : prev.username,
+    nickname: d.nickname !== undefined ? String(d.nickname).trim() : prev.nickname,
+    contact: d.contact !== undefined ? String(d.contact).trim() : prev.contact,
+    password: d.password !== undefined ? String(d.password) : (prev.password || "")
+  });
+  db.users[idx] = updated;
+  __writeElvoraDb(db);
+  res.json({ ok: true, user: updated });
+});
+
+adminApp.get(["/", "/admin-db"], (req, res) => {
+  const db = __readElvoraDb();
+  const esc = (v) => String(v === undefined || v === null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  const isOn = (u) => {
+    if (!u || !u.lastSeenAt) return false;
+    if (u.isOnline === false) return false;
+    if (u && u.isOnline === false) return false;
+    if (!u || !u.lastSeenAt) return false;
+    const diff = Date.now() - Date.parse(u.lastSeenAt);
+    return !Number.isNaN(diff) && diff >= 0 && diff <= 25000;
+  };
+
+  const onlineCount = db.users.filter(isOn).length;
+  const playingCount = db.users.filter((u) => isOn(u) && u.currentGame).length;
+
+  const userRows = db.users.map((u, i) => {
+    const online = isOn(u);
+    const badge = online
+      ? `<span class="badge on">● ONLINE</span>`
+      : `<span class="badge off">○ OFFLINE</span>`;
+    const gameText = (online && u.currentGame) ? esc(u.currentGame) : "-";
+    const passVal = esc(u.password || "");
+    return `
+      <tr>
+        <td>${i + 1}</td>
+        <td>
+          <div>${esc(u.avatar || "👑")} <strong>${esc(u.nickname || "-")}</strong></div>
+          <div class="sub">@${esc(u.username || "-")}</div>
+        </td>
+        <td>${badge}<div class="sub">${u.lastSeenAt ? esc(u.lastSeenAt) : "-"}</div></td>
+        <td><span class="game-pill">${gameText}</span></td>
+        <td>
+          <div class="pass-wrap">
+            <span id="pm-${i}">${passVal ? "••••••••" : "(kosong)"}</span>
+            <span id="pp-${i}" style="display:none;">${passVal || "-"}</span>
+            <button type="button" class="btn-mini" onclick="togglePass(${i})">Lihat</button>
+          </div>
+        </td>
+        <td>${esc(u.contact || "-")}</td>
+        <td>${Number(u.loginCount || 0)}x</td>
+        <td><button type="button" class="btn-edit" onclick="openEdit(${i})">Edit</button></td>
+      </tr>
+    `;
+  }).join("") || "<tr><td colspan='8'>Belum ada user tersimpan</td></tr>";
+
+  const logRows = db.loginLogs.map((l, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(l.avatar || "👑")} ${esc(l.nickname || l.username)} (@${esc(l.username)})</td>
+      <td>${esc(l.loginAt)}</td>
+    </tr>
+  `).join("") || "<tr><td colspan='3'>Belum ada riwayat login</td></tr>";
+
+  res.send(`<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Elvora Admin Panel</title>
+  <style>
+    body { font-family: sans-serif; background: #120826; color: #f8fafc; padding: 14px; margin: 0; }
+    h2 { color: #facc15; margin: 0 0 6px 0; font-size: 1.1rem; }
+    h3 { color: #e879f9; margin: 16px 0 8px 0; font-size: 0.95rem; }
+    .sub { font-size: 0.7rem; color: #cbd5e1; margin-top: 2px; word-break: break-all; }
+    .stats { font-size: 0.78rem; color: #e9d5ff; margin-bottom: 10px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    button { padding: 7px 12px; border-radius: 8px; border: 0; background: #9333ea; color: #fff; font-weight: bold; cursor: pointer; }
+    .btn-mini { padding: 4px 7px; font-size: 0.7rem; background: #3b0764; border: 1px solid #a855f7; }
+    .btn-edit { padding: 5px 9px; font-size: 0.72rem; background: #0284c7; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+    table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.76rem; background: #1d0e3b; }
+    th, td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; vertical-align: middle; }
+    th { background: #2e1065; color: #fde047; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: bold; }
+    .badge.on { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge.off { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid #64748b; }
+    .game-pill { display: inline-block; padding: 3px 8px; border-radius: 7px; background: rgba(250, 204, 21, 0.14); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.35); }
+    .pass-wrap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #editModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 99; align-items: center; justify-content: center; padding: 14px; }
+    #editModal.open { display: flex; }
+    .modal-box { width: 100%; max-width: 380px; background: #1e0b3d; border: 1px solid #a855f7; border-radius: 12px; padding: 14px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.75rem; color: #e9d5ff; margin-bottom: 4px; }
+    .field input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #7e22ce; background: #0f051f; color: #fff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .btn-cancel { background: #475569; }
+    .btn-save { background: #16a34a; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h2>Admin Elvora (${db.users.length} User)</h2>
+      <div class="stats">Online: <strong>${onlineCount}</strong> • Sedang Main Game: <strong>${playingCount}</strong></div>
+    </div>
+    <button onclick="location.reload()">Refresh</button>
+  </div>
+
+  <h3>Daftar Akun & Aktivitas Live</h3>
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>#</th>
+        <th>User</th>
+        <th>Status</th>
+        <th>Game Aktif</th>
+        <th>Password</th>
+        <th>Kontak</th>
+        <th>Login</th>
+        <th>Aksi</th>
+      </tr>
+      ${userRows}
+    </table>
+  </div>
+
+  <h3>Log Login Terbaru</h3>
+  <div class="table-wrap">
+    <table>
+      <tr><th>#</th><th>User</th><th>Waktu Login</th></tr>
+      ${logRows}
+    </table>
+  </div>
+
+  <div id="editModal" onclick="if(event.target===this)closeEdit()">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Edit Akun User</h3>
+      <input type="hidden" id="edOrigUsername">
+      <div class="field"><label>Nickname</label><input type="text" id="edNickname"></div>
+      <div class="field"><label>Username</label><input type="text" id="edUsername"></div>
+      <div class="field"><label>Password</label><input type="text" id="edPassword"></div>
+      <div class="field"><label>Kontak</label><input type="text" id="edContact"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeEdit()">Batal</button>
+        <button type="button" class="btn-save" onclick="saveEdit()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const USERS_DATA = ${JSON.stringify(db.users)};
+    function togglePass(idx) {
+      const m = document.getElementById("pm-" + idx);
+      const p = document.getElementById("pp-" + idx);
+      if (!m || !p) return;
+      const show = p.style.display === "none";
+      p.style.display = show ? "inline" : "none";
+      m.style.display = show ? "none" : "inline";
+    }
+    function openEdit(idx) {
+      const u = USERS_DATA[idx];
+      if (!u) return;
+      document.getElementById("edOrigUsername").value = u.username || "";
+      document.getElementById("edNickname").value = u.nickname || "";
+      document.getElementById("edUsername").value = u.username || "";
+      document.getElementById("edPassword").value = u.password || "";
+      document.getElementById("edContact").value = u.contact || "";
+      document.getElementById("editModal").classList.add("open");
+    }
+    function closeEdit() {
+      document.getElementById("editModal").classList.remove("open");
+    }
+    async function saveEdit() {
+      const body = {
+        originalUsername: document.getElementById("edOrigUsername").value,
+        nickname: document.getElementById("edNickname").value,
+        username: document.getElementById("edUsername").value,
+        password: document.getElementById("edPassword").value,
+        contact: document.getElementById("edContact").value
+      };
+      const res = await fetch("/api/elvora-admin/update-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        location.reload();
+      } else {
+        alert((data && data.message) || "Gagal menyimpan perubahan");
+      }
+    }
+  </script>
+/* ELVORA_ADMIN_LOGOUT_BTN */
+  <div style="position:fixed;top:14px;right:14px;z-index:99999;">
+    <button id="__elvoraAdminLogoutBtn" onclick="fetch('/api/admin-logout',{method:'POST'}).then(()=>location.reload())" style="padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#1e293b;color:#f8fafc;font-weight:600;font-size:13px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.35);">Keluar Admin</button>
+  </div>
+</body>
+</html>`);
+});
+
+adminApp.listen(ADMIN_PORT, () => {
+  console.log(`Panel Admin Elvora jalan di: http://localhost:${ADMIN_PORT}`);
+});
+/* ELVORA_DUAL_PORT_ADMIN_END */
+
+
+/* ELVORA_INSTANT_OFFLINE_START */
+app.post("/api/elvora-offline", (req, res) => {
+  const b = req.body || {};
+  const uname = String(b.username || "").trim().toLowerCase();
+  if (!uname) return res.json({ ok: true, skipped: true });
+  const db = __readElvoraDb();
+  const idx = db.users.findIndex((u) => String(u.username || "").trim().toLowerCase() === uname);
+  if (idx >= 0) {
+    db.users[idx] = Object.assign({}, db.users[idx], {
+      isOnline: false,
+      currentGame: "",
+      lastOfflineAt: new Date().toISOString()
+    });
+    __writeElvoraDb(db);
+  }
+  res.json({ ok: true });
+});
+/* ELVORA_INSTANT_OFFLINE_END */
+
+/* ELVORA_AUTH_SYNC_START */
+try {
+  const initDb = __readElvoraDb();
+  if (Array.isArray(initDb.users) && initDb.users.length > 0) {
+    __writeElvoraUsersSafe(initDb.users);
+  }
+} catch (_) {}
+
+app.post("/api/elvora-auth-login", (req, res) => {
+  const b = req.body || {};
+  const uIn = String(b.username || "").trim();
+  const pIn = String(b.password || "");
+  if (!uIn || !pIn) {
+    return res.status(400).json({ ok: false, message: "Isi username & password." });
+  }
+  const db = __readElvoraDb();
+  const lower = uIn.toLowerCase();
+  const idx = db.users.findIndex((x) => String(x.username || "").trim().toLowerCase() === lower);
+  if (idx < 0 || String(db.users[idx].password || "") !== pIn) {
+    return res.status(401).json({ ok: false, message: "Akun belum terdaftar atau password salah." });
+  }
+  const nowIso = new Date().toISOString();
+  const updated = Object.assign({}, db.users[idx], {
+    loginCount: Number(db.users[idx].loginCount || 0) + 1,
+    lastLoginAt: nowIso,
+    lastSeenAt: nowIso,
+    isOnline: true
+  });
+  db.users[idx] = updated;
+  db.loginLogs.unshift({
+    id: updated.id || ("ELV-" + Math.floor(10000 + Math.random() * 90000)),
+    username: updated.username,
+    nickname: updated.nickname || updated.username,
+    avatar: updated.avatar || "👑",
+    loginAt: nowIso
+  });
+  db.loginLogs = db.loginLogs.slice(0, 100);
+  __writeElvoraDb(db);
+  __writeElvoraUsersSafe(db.users);
+  res.json({ ok: true, user: updated, users: db.users });
+});
+/* ELVORA_AUTH_SYNC_END */
 
 app.listen(PORT, () => {
   console.log(`\n========================================`);
