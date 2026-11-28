@@ -1,0 +1,8 @@
+data/db.json
+.env
+node_modules/
+backups/
+uploads/
+converted_tmp/
+downloads_tmp/
+data/db.json

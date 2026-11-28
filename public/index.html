@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Study Workspace</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-2: #1e293b;
+      --border: #283548;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100dvh; }
+
+    /* Header & Workspace Selector */
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .brand { font-weight: 700; color: var(--primary); font-size: 1rem; margin-right: auto; }
+    select, input[type="text"], textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; outline: none; }
+    select:focus, input:focus, textarea:focus { border-color: var(--primary); }
+    .btn { background: var(--primary); color: #09111e; font-weight: 600; border: none; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+    /* Navigation Tabs */
+    nav { display: flex; background: var(--card); border-bottom: 1px solid var(--border); overflow-x: auto; }
+    nav button { flex: 1; background: none; border: none; color: var(--muted); padding: 12px 8px; font-size: 0.85rem; font-weight: 600; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+    nav button.active { color: var(--primary); border-bottom-color: var(--primary); background: rgba(56, 189, 248, 0.05); }
+
+    /* Main Content */
+    main { flex: 1; overflow-y: auto; padding: 14px; max-width: 900px; width: 100%; margin: 0 auto; }
+    .tab-panel { display: none; flex-direction: column; gap: 14px; height: 100%; }
+    .tab-panel.active { display: flex; }
+
+    .box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .box h3 { font-size: 0.95rem; margin-bottom: 10px; color: #f8fafc; }
+
+    /* Source List */
+    .source-item { display: flex; justify-content: space-between; align-items: center; background: var(--bg); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; font-size: 0.85rem; }
+    .md-content { line-height: 1.6; font-size: 0.92rem; }
+    .md-content h3, .md-content h4 { color: var(--primary); margin: 12px 0 6px; }
+    .md-content ul { padding-left: 20px; margin: 6px 0; }
+    .md-content li { margin-bottom: 4px; }
+    .md-content pre { background: #020617; padding: 10px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+    .md-content code { background: #1e293b; padding: 2px 5px; border-radius: 4px; color: #7dd3fc; font-family: monospace; }
+
+    /* Chat Area */
+    #chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+    .msg { max-width: 88%; padding: 10px 14px; border-radius: 12px; font-size: 0.92rem; line-height: 1.5; word-wrap: break-word; }
+    .msg.user { background: #2563eb; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .msg.model { background: var(--card); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 2px; }
+    .chat-form { display: flex; gap: 8px; align-items: center; background: var(--card); padding: 10px; border-radius: 12px; border: 1px solid var(--border); }
+    .chat-form input[type="text"] { flex: 1; }
+
+    /* Quiz UI */
+    .quiz-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .quiz-q { font-weight: 600; margin-bottom: 10px; line-height: 1.4; }
+    .quiz-opt { display: block; width: 100%; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 0.88rem; }
+    .quiz-opt:hover:not(:disabled) { border-color: var(--primary); }
+    .quiz-opt.correct { background: rgba(34, 197, 94, 0.2); border-color: var(--success); color: #86efac; }
+    .quiz-opt.wrong { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); color: #fca5a5; }
+    .quiz-exp { margin-top: 8px; padding: 8px 10px; background: rgba(56, 189, 248, 0.1); border-left: 3px solid var(--primary); font-size: 0.85rem; border-radius: 4px; display: none; }
+
+    /* Flashcards UI */
+    .fc-container { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 10px; }
+    .flashcard { width: 100%; min-height: 220px; background: linear-gradient(145deg, #162238, #0f172a); border: 1px solid var(--primary); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.3); transition: transform 0.15s; }
+    .flashcard:active { transform: scale(0.98); }
+    .fc-badge { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--primary); margin-bottom: 12px; }
+    .fc-text { font-size: 1.15rem; font-weight: 600; line-height: 1.5; }
+    .fc-nav { display: flex; gap: 12px; align-items: center; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">Pelajarin Lokal</div>
+    <select id="ws-select" onchange="loadWorkspace(this.value)"></select>
+    <button class="btn btn-secondary" onclick="createWorkspace()">+ Matkul</button>
+    <button class="btn btn-danger" onclick="deleteWorkspace()" title="Hapus Matkul">Hapus</button>
+  </header>
+
+  <nav>
+    <button class="active" onclick="switchTab('materi', this)">📚 Materi & Rangkuman</button>
+    <button onclick="switchTab('chat', this)">💬 Chat & Foto Soal</button>
+    <button onclick="switchTab('quiz', this)">📝 Kuis</button>
+    <button onclick="switchTab('flashcards', this)">🗂️ Flashcards</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: MATERI & RANGKUMAN -->
+    <section id="tab-materi" class="tab-panel active">
+      <div class="box">
+        <h3>1. Tambah Sumber Materi (PDF, Foto Catatan, atau Teks)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <input type="file" id="file-input" accept=".pdf,.txt,.md,image/*" style="flex:1; font-size:0.85rem;" />
+          <button class="btn" onclick="uploadFile()">Upload File</button>
+        </div>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer; font-size:0.85rem; color:var(--primary);">+ Atau tempel catatan teks langsung</summary>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+            <input type="text" id="note-title" placeholder="Judul catatan (misal: Bab 1 Gerbang Logika)" />
+            <textarea id="note-text" rows="4" placeholder="Tempel materi kuliah atau catatan di sini..."></textarea>
+            <button class="btn btn-secondary" onclick="uploadText()">Simpan Catatan Teks</button>
+          </div>
+        </details>
+
+        <div id="source-list" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0;">2. Rangkuman Materi</h3>
+          <button class="btn" id="btn-sum" onclick="generateSummary()">✨ Buat Rangkuman</button>
+        </div>
+        <div id="summary-output" class="md-content" style="color:var(--muted);">Belum ada rangkuman. Upload materi lalu klik tombol Buat Rangkuman.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHAT MATERI & FOTO SOAL -->
+    <section id="tab-chat" class="tab-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.82rem; color:var(--muted);">Tanya isi modul atau lampirkan foto soal kertas/papan tulis</span>
+        <button class="btn btn-secondary" style="padding:4px 8px; font-size:0.75rem;" onclick="clearChat()">Bersihkan Chat</button>
+      </div>
+      <div id="chat-box"></div>
+      <div id="img-preview-bar" style="display:none; font-size:0.8rem; color:var(--primary); background:var(--card); padding:6px 10px; border-radius:8px;">
+        📷 Foto soal siap dikirim <button onclick="clearChatImg()" style="background:none;border:none;color:#fca5a5;margin-left:8px;cursor:pointer;">[Batal]</button>
+      </div>
+      <form class="chat-form" onsubmit="sendChat(event)">
+        <label class="btn btn-secondary" style="padding:8px 10px; cursor:pointer;" title="Lampirkan Foto Soal">
+          📷
+          <input type="file" id="chat-img" accept="image/*" style="display:none;" onchange="handleChatImg(this)" />
+        </label>
+        <input type="text" id="chat-input" placeholder="Tanya materi atau minta bahas foto soal..." autocomplete="off" />
+        <button type="submit" class="btn" id="btn-chat">Kirim</button>
+      </form>
+    </section>
+
+    <!-- TAB 3: KUIS INTERAKTIF -->
+    <section id="tab-quiz" class="tab-panel">
+      <div class="box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h3 style="margin:0;">Latihan Soal Otomatis</h3>
+          <span id="quiz-score" style="font-size:0.85rem; color:var(--primary);">Skor: 0</span>
+        </div>
+        <button class="btn" id="btn-quiz" onclick="generateQuiz()">⚡ Generate 5 Soal</button>
+      </div>
+      <div id="quiz-list"></div>
+    </section>
+
+    <!-- TAB 4: FLASHCARDS -->
+    <section id="tab-flashcards" class="tab-panel">
+      <div class="box" style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Kartu Hafalan (Active Recall)</h3>
+        <button class="btn" id="btn-fc" onclick="generateFlashcards()">🧠 Buat Flashcards</button>
+      </div>
+      <div id="fc-area"></div>
+    </section>
+  </main>
+
+  <script>
+    let currentWs = null;
+    let chatImgBase64 = null;
+    let chatImgMime = null;
+    let fcIndex = 0;
+    let fcFlipped = false;
+    let quizScore = 0;
+    let quizAnswered = new Set();
+
+    function formatMD(text) {
+      if (!text) return '';
+      let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      s = s.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/^### (.*$)/gm, '<h4>$1</h4>');
+      s = s.replace(/^## (.*$)/gm, '<h3>$1</h3>');
+      s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/^\* (.*$)/gm, '• $1');
+      s = s.replace(/^- (.*$)/gm, '• $1');
+      return s.replace(/\n/g, '<br>');
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function init() {
+      const res = await fetch('/api/workspaces');
+      const list = await res.json();
+      const sel = document.getElementById('ws-select');
+      sel.innerHTML = '';
+
+      if (list.length === 0) {
+        const createRes = await fetch('/api/workspaces', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Matkul Umum' })
+        });
+        const created = await createRes.json();
+        return init();
+      }
+
+      list.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = `${w.title} (${w.sourceCount} materi)`;
+        sel.appendChild(opt);
+      });
+
+      const targetId = currentWs && list.some(w => w.id === currentWs.id) ? currentWs.id : list[0].id;
+      sel.value = targetId;
+      await loadWorkspace(targetId);
+    }
+
+    async function createWorkspace() {
+      const title = prompt('Masukkan nama Mata Kuliah / Topik belajar:');
+      if (!title) return;
+      const res = await fetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      const ws = await res.json();
+      currentWs = ws;
+      await init();
+    }
+
+    async function deleteWorkspace() {
+      if (!currentWs || !confirm(`Hapus topik "${currentWs.title}" beserta semua datanya?`)) return;
+      await fetch(`/api/workspaces/${currentWs.id}`, { method: 'DELETE' });
+      currentWs = null;
+      await init();
+    }
+
+    async function loadWorkspace(id) {
+      const res = await fetch(`/api/workspaces/${id}`);
+      currentWs = await res.json();
+      renderAll();
+    }
+
+    function renderAll() {
+      // Render Sources
+      const srcBox = document.getElementById('source-list');
+      if (currentWs.sources.length === 0) {
+        srcBox.innerHTML = '<div style="font-size:0.82rem; color:var(--muted);">Belum ada file atau catatan yang di-upload.</div>';
+      } else {
+        srcBox.innerHTML = currentWs.sources.map(s => `
+          <div class="source-item">
+            <span>${s.type === 'file' ? '📄' : '📝'} ${s.name}</span>
+            <button class="btn btn-danger" style="padding:3px 8px; font-size:0.75rem;" onclick="deleteSource('${s.id}')">Hapus</button>
+          </div>
+        `).join('');
+      }
+
+      // Render Summary
+      const sumBox = document.getElementById('summary-output');
+      if (currentWs.summary) {
+        sumBox.style.color = 'var(--text)';
+        sumBox.innerHTML = formatMD(currentWs.summary);
+      } else {
+        sumBox.style.color = 'var(--muted)';
+        sumBox.textContent = 'Belum ada rangkuman. Upload materi lalu klik tombol Buat Rangkuman.';
+      }
+
+      // Render Chat
+      const chatBox = document.getElementById('chat-box');
+      if (currentWs.chat.length === 0) {
+        chatBox.innerHTML = '<div class="msg model">Halo! Materi sudah siap didiskusikan. Tanya konsep yang bingung atau kirim foto soal lewat tombol 📷 di bawah.</div>';
+      } else {
+        chatBox.innerHTML = currentWs.chat.map(m => `
+          <div class="msg ${m.role}">${m.role === 'model' ? formatMD(m.text) : m.text}</div>
+        `).join('');
+      }
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      // Render Quiz
+      renderQuiz();
+
+      // Render Flashcards
+      fcIndex = 0;
+      fcFlipped = false;
+      renderFlashcards();
+    }
+
+    async function uploadFile() {
+      const fileInput = document.getElementById('file-input');
+      if (!fileInput.files[0]) return alert('Pilih file PDF, gambar, atau TXT dulu!');
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+
+      const res = await fetch(`/api/workspaces/${currentWs.id}/sources`, { method: 'POST', body: fd });
+      if (!res.ok) return alert('Gagal upload file');
+      fileInput.value = '';
+      await init();
+    }
+
+    async function uploadText() {
+      const name = document.getElementById('note-title').value.trim() || 'Catatan Teks';
+      const text = document.getElementById('note-text').value.trim();
+      if (!text) return alert('Isi catatan masih kosong!');
+
+      const res = await fetch(`/api/workspaces/${currentWs.id}/sources`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, text })
+      });
+      if (!res.ok) return alert('Gagal menyimpan catatan');
+      document.getElementById('note-title').value = '';
+      document.getElementById('note-text').value = '';
+      await init();
+    }
+
+    async function deleteSource(srcId) {
+      await fetch(`/api/workspaces/${currentWs.id}/sources/${srcId}`, { method: 'DELETE' });
+      await init();
+    }
+
+    async function generateSummary() {
+      const btn = document.getElementById('btn-sum');
+      btn.disabled = true;
+      btn.textContent = 'Merangkum...';
+      try {
+        const res = await fetch(`/api/workspaces/${currentWs.id}/summarize`, { method: 'POST' });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        currentWs.summary = data.summary;
+        renderAll();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Buat Rangkuman';
+      }
+    }
+
+    function handleChatImg(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        chatImgBase64 = reader.result.split(',')[1];
+        chatImgMime = file.type;
+        document.getElementById('img-preview-bar').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearChatImg() {
+      chatImgBase64 = null;
+      chatImgMime = null;
+      document.getElementById('chat-img').value = '';
+      document.getElementById('img-preview-bar').style.display = 'none';
+    }
+
+    async function sendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg && !chatImgBase64) return;
+
+      const btn = document.getElementById('btn-chat');
+      btn.disabled = true;
+      input.value = '';
+
+      const chatBox = document.getElementById('chat-box');
+      chatBox.innerHTML += `<div class="msg user">${chatImgBase64 ? '[Foto Soal] ' : ''}${msg}</div>`;
+      chatBox.innerHTML += `<div class="msg model" id="typing">Sedang menganalisis...</div>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const payload = { message: msg, imageBase64: chatImgBase64, imageMime: chatImgMime };
+      clearChatImg();
+
+      try {
+        const res = await fetch(`/api/workspaces/${currentWs.id}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        currentWs.chat = data.chat;
+        renderAll();
+      } catch (err) {
+        document.getElementById('typing').textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function clearChat() {
+      await fetch(`/api/workspaces/${currentWs.id}/chat`, { method: 'DELETE' });
+      currentWs.chat = [];
+      renderAll();
+    }
+
+    async function generateQuiz() {
+      const btn = document.getElementById('btn-quiz');
+      btn.disabled = true;
+      btn.textContent = 'Membuat Soal...';
+      try {
+        const res = await fetch(`/api/workspaces/${currentWs.id}/quiz`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ count: 5 })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        currentWs.quiz = data.quiz;
+        renderQuiz();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Generate 5 Soal';
+      }
+    }
+
+    function renderQuiz() {
+      quizScore = 0;
+      quizAnswered.clear();
+      const list = document.getElementById('quiz-list');
+      const scoreEl = document.getElementById('quiz-score');
+
+      if (!currentWs.quiz || currentWs.quiz.length === 0) {
+        scoreEl.textContent = 'Belum ada kuis';
+        list.innerHTML = '<div style="color:var(--muted); font-size:0.9rem;">Klik tombol Generate 5 Soal di atas untuk mulai latihan.</div>';
+        return;
+      }
+
+      scoreEl.textContent = `Skor: 0 / ${currentWs.quiz.length}`;
+      list.innerHTML = currentWs.quiz.map((q, qIdx) => `
+        <div class="quiz-card" id="qcard-${qIdx}">
+          <div class="quiz-q">${qIdx + 1}. ${q.question}</div>
+          ${q.options.map((opt, oIdx) => `
+            <button class="quiz-opt" onclick="answerQuiz(${qIdx}, ${oIdx}, this)">${String.fromCharCode(65 + oIdx)}. ${opt}</button>
+          `).join('')}
+          <div class="quiz-exp" id="qexp-${qIdx}"><strong>Pembahasan:</strong> ${q.explanation}</div>
+        </div>
+      `).join('');
+    }
+
+    function answerQuiz(qIdx, oIdx, btn) {
+      if (quizAnswered.has(qIdx)) return;
+      quizAnswered.add(qIdx);
+
+      const q = currentWs.quiz[qIdx];
+      const card = document.getElementById(`qcard-${qIdx}`);
+      const buttons = card.querySelectorAll('.quiz-opt');
+
+      buttons.forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === q.answerIndex) b.classList.add('correct');
+      });
+
+      if (oIdx === q.answerIndex) {
+        quizScore++;
+      } else {
+        btn.classList.add('wrong');
+      }
+
+      document.getElementById('quiz-score').textContent = `Skor: ${quizScore} / ${currentWs.quiz.length}`;
+      document.getElementById(`qexp-${qIdx}`).style.display = 'block';
+    }
+
+    async function generateFlashcards() {
+      const btn = document.getElementById('btn-fc');
+      btn.disabled = true;
+      btn.textContent = 'Meracik Kartu...';
+      try {
+        const res = await fetch(`/api/workspaces/${currentWs.id}/flashcards`, { method: 'POST' });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        currentWs.flashcards = data.flashcards;
+        fcIndex = 0;
+        fcFlipped = false;
+        renderFlashcards();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🧠 Buat Flashcards';
+      }
+    }
+
+    function renderFlashcards() {
+      const area = document.getElementById('fc-area');
+      const cards = currentWs.flashcards || [];
+      if (cards.length === 0) {
+        area.innerHTML = '<div style="color:var(--muted); font-size:0.9rem;">Klik Buat Flashcards untuk mengubah materi menjadi kartu hafalan bolak-balik.</div>';
+        return;
+      }
+
+      const card = cards[fcIndex];
+      area.innerHTML = `
+        <div class="fc-container">
+          <div class="flashcard" onclick="flipCard()">
+            <div class="fc-badge">${fcFlipped ? '💡 Jawaban / Penjelasan (Klik untuk balik)' : '❓ Istilah / Pertanyaan (Klik untuk balik)'}</div>
+            <div class="fc-text">${fcFlipped ? card.back : card.front}</div>
+          </div>
+          <div class="fc-nav">
+            <button class="btn btn-secondary" onclick="prevCard()">← Sebelumnya</button>
+            <span style="font-size:0.9rem; color:var(--muted);">${fcIndex + 1} / ${cards.length}</span>
+            <button class="btn btn-secondary" onclick="nextCard()">Selanjutnya →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function flipCard() { fcFlipped = !fcFlipped; renderFlashcards(); }
+    function prevCard() {
+      const len = currentWs.flashcards.length;
+      fcIndex = (fcIndex - 1 + len) % len;
+      fcFlipped = false;
+      renderFlashcards();
+    }
+    function nextCard() {
+      const len = currentWs.flashcards.length;
+      fcIndex = (fcIndex + 1) % len;
+      fcFlipped = false;
+      renderFlashcards();
+    }
+
+    init();
+  </script>
+</body>
+</html>
