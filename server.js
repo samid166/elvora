@@ -43,6 +43,7 @@ app.use(express.json({ limit: '25mb' }));
 app.use(express.static('public'));
 app.use('/uploads', express.static('uploads'));
 
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 if (!fs.existsSync(DB_PATH)) {
   fs.writeFileSync(DB_PATH, JSON.stringify({ workspaces: [], music: [], apiKeys: [] }, null, 2));
 }
@@ -1354,6 +1355,7 @@ app.post("/api/elvora-users", (req, res) => {
 
 
 const __elvoraDbFile = require("path").join(__dirname, "data", "elvora-db.json");
+fs.mkdirSync(require("path").dirname(__elvoraDbFile), { recursive: true });
 function __readElvoraDb() {
   try {
     if (!fs.existsSync(__elvoraDbFile)) return { users: [], loginLogs: [] };
