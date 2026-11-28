@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Lobby UI — Mahjong Ways</title>
+<style>
+  #volt-menu-bar,
+  #elvora-wave-wrap,
+  #elvora-wb-panel,
+  #elvora-lobby-panel,
+  .elvora-hb-badge {
+    display: none !important;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0c0e14;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, Arial, sans-serif;
+    touch-action: pan-y;
+    overflow-x: hidden;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    background: rgba(18, 22, 33, 0.96);
+    border-bottom: 1px solid rgba(240, 190, 88, 0.25);
+  }
+  .brand {
+    font-weight: 800;
+    font-size: 1rem;
+    color: #f0be58;
+    letter-spacing: 0.03em;
+  }
+  .btn-exit {
+    display: none;
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(244, 63, 94, 0.6);
+    background: rgba(244, 63, 94, 0.18);
+    color: #fecdd3;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .btn-exit.is-visible {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .hero {
+    padding: 16px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(240, 190, 88, 0.14));
+    border: 1px solid rgba(240, 190, 88, 0.25);
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    margin: 0 0 6px 0;
+    font-size: 1.2rem;
+    color: #f0be58;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #94a3b8;
+  }
+  .lobby-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .game-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    background: #1b2130;
+    border: 1px solid rgba(240, 190, 88, 0.25);
+    text-align: left;
+    color: #f8fafc;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .game-card:hover {
+    transform: translateY(-2px);
+    border-color: #f0be58;
+  }
+  .badge {
+    align-self: flex-start;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    background: rgba(240, 190, 88, 0.16);
+    color: #f0be58;
+    border: 1px solid rgba(240, 190, 88, 0.4);
+  }
+  .game-title {
+    margin: 8px 0 4px 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+  }
+  .game-desc {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #94a3b8;
+  }
+  .play-cta {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #f0be58;
+  }
+  #stage-view {
+    display: none;
+  }
+  #stage-view.is-active {
+    display: block;
+  }
+  .stage-meta {
+    margin-bottom: 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #f0be58;
+  }
+  .frame-box {
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(240, 190, 88, 0.25);
+    background: #141720;
+    touch-action: pan-y;
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: min(600px, 74vh);
+    min-height: 440px;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="top-title">GAME LOBBY UI</div>
+    <button type="button" class="btn-exit" id="btn-exit">Keluar</button>
+  </header>
+
+  <main class="container">
+    <section id="lobby-view">
+      <div class="hero">
+        <h1>Pilih Game Lobby</h1>
+        <p>Hanya tersedia 2 game demo. Pilih salah satu untuk membuka iframe di layar terpisah.</p>
+      </div>
+      <div class="lobby-grid">
+        <button type="button" class="game-card" data-game="mw2">
+          <div>
+            <span class="badge">SLOT 02</span>
+            <h2 class="game-title">Mahjong Ways 2</h2>
+            <p class="game-desc">Demo iframe Mahjong Ways 2.</p>
+          </div>
+          <span class="play-cta">Masuk Game &rarr;</span>
+        </button>
+
+        <button type="button" class="game-card" data-game="mw1">
+          <div>
+            <span class="badge">SLOT 01</span>
+            <h2 class="game-title">Mahjong Ways 1</h2>
+            <p class="game-desc">Demo iframe Mahjong Ways.</p>
+          </div>
+          <span class="play-cta">Masuk Game &rarr;</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="stage-view">
+      <div class="stage-meta" id="stage-label">Game Aktif</div>
+      <div class="frame-box">
+        <iframe id="game-frame" src="" width="100%" height="600" frameborder="0" allowfullscreen allow="autoplay; fullscreen"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GAMES = {
+      mw2: {
+        name: "Mahjong Ways 2",
+        url: "https://demo.i-gaming.tools/iframe/mahjong-ways-2-b30/"
+      },
+      mw1: {
+        name: "Mahjong Ways 1",
+        url: "https://demo.i-gaming.tools/iframe/mahjong-ways-b30/"
+      }
+    };
+
+    const lobbyView = document.getElementById("lobby-view");
+    const stageView = document.getElementById("stage-view");
+    const topTitle = document.getElementById("top-title");
+    const stageLabel = document.getElementById("stage-label");
+    const btnExit = document.getElementById("btn-exit");
+    const gameFrame = document.getElementById("game-frame");
+
+    function openGame(key) {
+      const g = GAMES[key];
+      if (!g) return;
+      lobbyView.style.display = "none";
+      stageView.classList.add("is-active");
+      btnExit.classList.add("is-visible");
+      topTitle.textContent = g.name.toUpperCase();
+      stageLabel.textContent = "Sedang Main: " + g.name;
+      gameFrame.src = g.url;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function exitToMenu() {
+      gameFrame.removeAttribute("src");
+      stageView.classList.remove("is-active");
+      btnExit.classList.remove("is-visible");
+      lobbyView.style.display = "block";
+      topTitle.textContent = "GAME LOBBY UI";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.querySelectorAll(".game-card").forEach((btn) => {
+      btn.addEventListener("click", () => openGame(btn.dataset.game));
+    });
+    btnExit.addEventListener("click", exitToMenu);
+  </script>
+</body>
+</html>

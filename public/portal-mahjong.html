@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Portal Dashboard — Mahjong Ways</title>
+<style>
+  #volt-menu-bar,
+  #elvora-wave-wrap,
+  #elvora-wb-panel,
+  #elvora-lobby-panel,
+  .elvora-hb-badge {
+    display: none !important;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #10110f;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    touch-action: pan-y;
+    overflow-x: hidden;
+  }
+  .portal-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    background: #1c1c19;
+    border-bottom: 1px solid rgba(233, 189, 98, 0.3);
+  }
+  .portal-brand {
+    color: #e9bd62;
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+  .exit-btn {
+    display: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #e9bd62;
+    background: #2b2920;
+    color: #e9bd62;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .exit-btn.show {
+    display: inline-block;
+  }
+  .portal-main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 18px;
+  }
+  .dash-title {
+    margin: 0 0 14px 0;
+    font-size: 1.15rem;
+    color: #e9bd62;
+  }
+  .portal-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .portal-card {
+    padding: 16px;
+    border-radius: 12px;
+    background: #1c1c19;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    text-align: left;
+    cursor: pointer;
+  }
+  .portal-card:hover {
+    border-color: #e9bd62;
+  }
+  .portal-card h3 {
+    margin: 0 0 6px 0;
+    color: #e9bd62;
+    font-size: 1.05rem;
+  }
+  .portal-card p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+  }
+  #player-zone {
+    display: none;
+  }
+  #player-zone.active {
+    display: block;
+  }
+  .player-bar {
+    margin-bottom: 10px;
+    font-weight: 700;
+    color: #e9bd62;
+  }
+  .player-wrap {
+    border-radius: 12px;
+    overflow: hidden;
+    background: #222222;
+    touch-action: pan-y;
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: min(600px, 74vh);
+    min-height: 440px;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+  <header class="portal-header">
+    <div class="portal-brand" id="portal-title">GAME PORTAL DASHBOARD</div>
+    <button type="button" class="exit-btn" id="exit-btn">Keluar</button>
+  </header>
+
+  <main class="portal-main">
+    <section id="dashboard-zone">
+      <h2 class="dash-title">Daftar Game (2 Game)</h2>
+      <div class="portal-cards">
+        <button type="button" class="portal-card" data-target="mw2">
+          <h3>Mahjong Ways 2</h3>
+          <p>Klik untuk masuk ke iframe Mahjong Ways 2.</p>
+        </button>
+        <button type="button" class="portal-card" data-target="mw1">
+          <h3>Mahjong Ways 1</h3>
+          <p>Klik untuk masuk ke iframe Mahjong Ways 1.</p>
+        </button>
+      </div>
+    </section>
+
+    <section id="player-zone">
+      <div class="player-bar" id="player-name"></div>
+      <div class="player-wrap">
+        <iframe id="portal-frame" src="" width="100%" height="600" frameborder="0" allowfullscreen allow="autoplay; fullscreen"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ITEMS = {
+      mw2: {
+        title: "Mahjong Ways 2",
+        src: "https://demo.i-gaming.tools/iframe/mahjong-ways-2-b30/"
+      },
+      mw1: {
+        title: "Mahjong Ways 1",
+        src: "https://demo.i-gaming.tools/iframe/mahjong-ways-b30/"
+      }
+    };
+
+    const dashboardZone = document.getElementById("dashboard-zone");
+    const playerZone = document.getElementById("player-zone");
+    const portalTitle = document.getElementById("portal-title");
+    const playerName = document.getElementById("player-name");
+    const exitBtn = document.getElementById("exit-btn");
+    const portalFrame = document.getElementById("portal-frame");
+
+    function enterGame(id) {
+      const item = ITEMS[id];
+      if (!item) return;
+      dashboardZone.style.display = "none";
+      playerZone.classList.add("active");
+      exitBtn.classList.add("show");
+      portalTitle.textContent = item.title.toUpperCase();
+      playerName.textContent = item.title;
+      portalFrame.src = item.src;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function backToDashboard() {
+      portalFrame.removeAttribute("src");
+      playerZone.classList.remove("active");
+      exitBtn.classList.remove("show");
+      dashboardZone.style.display = "block";
+      portalTitle.textContent = "GAME PORTAL DASHBOARD";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.querySelectorAll(".portal-card").forEach((el) => {
+      el.addEventListener("click", () => enterGame(el.dataset.target));
+    });
+    exitBtn.addEventListener("click", backToDashboard);
+  </script>
+</body>
+</html>
