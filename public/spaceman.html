@@ -1,0 +1,2566 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spaceman — Elvora</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #14052b; color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app-shell {
+      display: flex; flex-direction: column;
+      width: 100%; height: 100%; max-width: 540px; margin: 0 auto;
+      background: linear-gradient(180deg, #1b073b 0%, #260a52 55%, #160630 100%);
+      position: relative;
+    }
+    /* TOP BAR */
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 108px; background: rgba(16, 4, 36, 0.78);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 10.5px; color: #cbd5e1; z-index: 5; min-height: 38px;
+    }
+    .top-bar strong { color: #fff; font-weight: 700; }
+    .top-icons { display: flex; gap: 8px; align-items: center; }
+    .icon-btn {
+      width: 26px; height: 26px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+
+    /* ARENA KANVAS */
+    .arena-wrap {
+      position: relative; flex: 1; min-height: 210px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #3b1378 0%, #1d0740 62%, #120426 100%);
+      transition: background 0.35s ease;
+    }
+    .arena-wrap.crashed-bg {
+      background: radial-gradient(circle at 50% 35%, #6b1122 0%, #3a0814 64%, #1e030a 100%);
+    }
+    #gameCanvas { width: 100%; height: 100%; display: block; }
+
+    /* OVERLAY MULTIPLIER & STATUS */
+    .center-hud {
+      position: absolute; left: 0; right: 0; top: 44%;
+      transform: translateY(-50%);
+      text-align: center; pointer-events: none; z-index: 4;
+      padding: 0 12px;
+    }
+    .mult-val {
+      font-size: clamp(34px, 9vw, 48px); font-weight: 900;
+      letter-spacing: -0.5px; color: #ffffff;
+      text-shadow: 0 4px 18px rgba(0,0,0,0.65);
+      line-height: 1.05;
+    }
+    .mult-val.flying { color: #fde047; }
+    .mult-val.crashed { color: #f87171; }
+    .phase-label {
+      margin-top: 4px; font-size: 12px; font-weight: 800;
+      letter-spacing: 0.7px; text-transform: uppercase;
+      color: #e2e8f0; text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    }
+    .phase-label span { color: #facc15; }
+    .phase-label.crashed { color: #fda4af; }
+
+    /* BANNER MENANG */
+    .win-banner {
+      position: absolute; left: 50%; top: 14px; transform: translateX(-50%) scale(0.92);
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      border: 2px solid #86efac; border-radius: 14px;
+      padding: 7px 18px; text-align: center; z-index: 8;
+      box-shadow: 0 10px 26px rgba(22, 163, 74, 0.5);
+      opacity: 0; pointer-events: none; transition: all 0.22s ease;
+    }
+    .win-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .win-banner .w-title { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #dcfce7; }
+    .win-banner .w-amt { font-size: 16px; font-weight: 900; color: #ffffff; }
+
+    /* PANEL KONTROL TARUHAN */
+    .controls-panel {
+      background: #1a0838;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 8px 10px 6px;
+      display: flex; flex-direction: column; gap: 7px;
+      z-index: 6;
+    }
+
+    /* BARIS AUTO CASHOUT */
+    .auto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .auto-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 5px 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .auto-card.locked { opacity: 0.65; }
+    .auto-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .toggle-pill {
+      width: 34px; height: 19px; border-radius: 999px;
+      background: #334155; position: relative; cursor: pointer; flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .toggle-pill::after {
+      content: ""; position: absolute; top: 2.5px; left: 2.5px;
+      width: 14px; height: 14px; border-radius: 50%; background: #fff;
+      transition: transform 0.2s;
+    }
+    .toggle-pill.on { background: #22c55e; }
+    .toggle-pill.on::after { transform: translateX(15px); }
+    .auto-title { font-size: 10px; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .step-box { display: flex; align-items: center; gap: 4px; }
+    .mini-step {
+      width: 20px; height: 20px; border-radius: 6px; border: 0;
+      background: rgba(255,255,255,0.12); color: #fff; font-weight: 800; font-size: 13px;
+      cursor: pointer;
+    }
+    .step-val { font-size: 11px; font-weight: 800; color: #facc15; min-width: 38px; text-align: center; }
+
+    /* CHIP NOMINAL CEPAT */
+    .chip-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .chip-btn {
+      padding: 6px 4px; border-radius: 9px;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      background: linear-gradient(180deg, rgba(126, 34, 206, 0.35), rgba(76, 29, 149, 0.45));
+      color: #f3e8ff; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .chip-btn:active { transform: scale(0.97); }
+    .chip-btn:disabled { opacity: 0.45; pointer-events: none; }
+
+    /* STEPPER NOMINAL TARUHAN */
+    .bet-stepper {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(15, 5, 34, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 11px; padding: 4px 8px;
+    }
+    .bet-step-btn {
+      width: 30px; height: 28px; border-radius: 8px; border: 0;
+      background: rgba(255,255,255,0.12); color: #fff; font-size: 16px; font-weight: 800;
+      cursor: pointer;
+    }
+    .bet-step-btn:disabled { opacity: 0.4; pointer-events: none; }
+    .bet-center { text-align: center; }
+    .bet-center .lbl { font-size: 9.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+    .bet-center .val { font-size: 14px; font-weight: 900; color: #fff; }
+
+    /* BARIS TOMBOL AKSI UTAMA (UNDO, REBET, CONFIRM/CASHOUT, 2X, AUTOPLAY) */
+    .action-row {
+      display: grid; grid-template-columns: 36px 36px 1fr 40px 38px;
+      gap: 6px; align-items: stretch;
+    }
+    .action-row.cashout-mode {
+      grid-template-columns: 1fr 1fr;
+    }
+    .util-btn {
+      border-radius: 11px; border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.08); color: #fff;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .util-btn:disabled { opacity: 0.4; pointer-events: none; }
+    .util-btn.active-auto { background: #eab308; color: #1e1b4b; border-color: #fef08a; }
+    .main-btn {
+      border-radius: 12px; border: 0; padding: 9px 10px;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #ffffff; font-size: 13px; font-weight: 900; letter-spacing: 0.3px;
+      cursor: pointer; box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1.15;
+    }
+    .main-btn.cancel {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+    .main-btn.cashout-half {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+    }
+    .main-btn.cashed-done {
+      background: #334155; color: #cbd5e1; box-shadow: none; pointer-events: none;
+    }
+    .main-btn:disabled { opacity: 0.5; pointer-events: none; }
+    .main-btn small { font-size: 11px; font-weight: 800; opacity: 0.95; }
+
+    /* INFO PEMAIN & RIWAYAT */
+    .stats-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: #cbd5e1; padding: 2px 2px;
+    }
+    .stats-bar .green { color: #4ade80; font-weight: 800; }
+    .info-link {
+      background: rgba(255,255,255,0.1); border: 0; color: #fff;
+      padding: 3px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+
+    .history-strip {
+      display: flex; align-items: center; gap: 5px;
+      overflow-x: auto; padding: 3px 0; scrollbar-width: none;
+    }
+    .history-strip::-webkit-scrollbar { display: none; }
+    .status-pill {
+      padding: 3px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 900;
+      background: #facc15; color: #1e1b4b; flex-shrink: 0;
+    }
+    .hist-pill {
+      padding: 3px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+      flex-shrink: 0;
+    }
+    .hist-low { background: #1d4ed8; color: #dbeafe; }
+    .hist-mid { background: #7e22ce; color: #f3e8ff; }
+    .hist-high { background: #be185d; color: #fce7f3; }
+
+    /* FOOTER SALDO */
+    .footer-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 12px 8px; background: #100424;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px;
+    }
+    .footer-col .f-lbl { font-size: 9.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+    .footer-col .f-val { font-size: 13px; font-weight: 900; color: #ffffff; }
+    .footer-col.right { text-align: right; }
+
+    /* MODAL AUTOPLAY & INFO */
+    .modal-backdrop {
+      position: absolute; inset: 0; background: rgba(7, 2, 18, 0.82);
+      display: none; align-items: flex-end; justify-content: center; z-index: 20;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; background: #1e0b42; border-top-left-radius: 18px; border-top-right-radius: 18px;
+      border-top: 1px solid rgba(255,255,255,0.16); padding: 14px;
+      max-height: 76%; overflow-y: auto;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; font-weight: 900; font-size: 14px;
+    }
+    .close-modal {
+      background: rgba(255,255,255,0.12); border: 0; color: #fff;
+      width: 28px; height: 28px; border-radius: 50%; font-weight: 800; cursor: pointer;
+    }
+    .auto-rounds-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .round-opt {
+      padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.07); color: #fff; text-align: center; cursor: pointer;
+    }
+    .round-opt strong { display: block; font-size: 15px; color: #facc15; }
+    .round-opt span { font-size: 11px; color: #cbd5e1; }
+    .hist-all-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .toast-msg {
+      position: absolute; top: 44px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255,255,255,0.16);
+      color: #f8fafc; padding: 6px 14px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700; z-index: 15;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    .toast-msg.show { opacity: 1; }
+  /* ELVORA-HUD-POS-START */
+  .mult-wrap, .multiplier-box, #multBox, .center-hud {
+    left: 50% !important;
+    right: auto !important;
+    top: 11% !important;
+    width: max-content !important;
+    max-width: 92% !important;
+    text-align: center !important;
+    transform: translateX(-50%) !important;
+  }
+  /* ELVORA-HUD-POS-END */
+</style>
+
+
+
+
+
+
+<style id="elvora-spaceman-100">
+  #gameCanvas, canvas {
+    image-rendering: auto;
+    shape-rendering: geometricPrecision;
+  }
+  #multDisplay, .mult-display, [id*="mult"] {
+    font-weight: 800 !important;
+    letter-spacing: 0.02em !important;
+    text-shadow: 0 4px 24px rgba(34, 211, 238, 0.35), 0 2px 10px rgba(0, 0, 0, 0.75) !important;
+  }
+  .balance-box, .wallet-box, [class*="balance"], [id*="balance"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bet-box, .bet-panel, .controls-row, .action-row, [class*="bet"] {
+    gap: 8px !important;
+  }
+  button, .btn {
+    border-radius: 10px !important;
+  }
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-bar">
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>Spaceman</strong></div>
+      <div class="top-icons">
+        <span id="roundLabel" style="white-space:nowrap;">#188972836</span>
+        <button type="button" class="icon-btn" id="btnSound" title="Suara">🔊</button>
+        <button type="button" class="icon-btn" id="btnHistoryModal" title="Riwayat">🕒</button>
+      </div>
+    </div>
+
+    <div class="toast-msg" id="toastMsg"></div>
+
+    <div class="arena-wrap" id="arenaWrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="win-banner" id="winBanner">
+        <div class="w-title">ANDA MENANG</div>
+        <div class="w-amt" id="winBannerAmt">+Rp 0</div>
+      </div>
+
+      <div class="center-hud">
+        <div class="mult-val" id="multDisplay">1,00x</div>
+        <div class="phase-label" id="phaseLabel">PERMAINAN BERIKUTNYA DALAM <span>5S</span></div>
+      </div>
+    </div>
+
+    <div class="controls-panel">
+      <!-- AUTO CASHOUT -->
+      <div class="auto-grid">
+        <div class="auto-card" id="cardAutoFull">
+          <div class="auto-left">
+            <div class="toggle-pill" id="toggleAutoFull"></div>
+            <div class="auto-title">Cairkan Otomatis</div>
+          </div>
+          <div class="step-box">
+            <button type="button" class="mini-step" id="btnFullMinus">-</button>
+            <div class="step-val" id="valAutoFull">2,00x</div>
+            <button type="button" class="mini-step" id="btnFullPlus">+</button>
+          </div>
+        </div>
+
+        <div class="auto-card" id="cardAutoHalf">
+          <div class="auto-left">
+            <div class="toggle-pill" id="toggleAutoHalf"></div>
+            <div class="auto-title">Cairkan 50%</div>
+          </div>
+          <div class="step-box">
+            <button type="button" class="mini-step" id="btnHalfMinus">-</button>
+            <div class="step-val" id="valAutoHalf">1,50x</div>
+            <button type="button" class="mini-step" id="btnHalfPlus">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHIP CEPAT -->
+      <div class="chip-row" id="chipRow">
+        <button type="button" class="chip-btn" data-add="2000">+Rp 2rb</button>
+        <button type="button" class="chip-btn" data-add="10000">+Rp 10rb</button>
+        <button type="button" class="chip-btn" data-add="50000">+Rp 50rb</button>
+        <button type="button" class="chip-btn" data-add="200000">+Rp 200rb</button>
+      </div>
+
+      <!-- STEPPER NOMINAL -->
+      <div class="bet-stepper" id="betStepper">
+        <button type="button" class="bet-step-btn" id="btnBetMinus">−</button>
+        <div class="bet-center">
+          <div class="lbl">TARUHAN</div>
+          <div class="val" id="betDisplay">Rp 2.000</div>
+        </div>
+        <button type="button" class="bet-step-btn" id="btnBetPlus">+</button>
+      </div>
+
+      <!-- BARIS TOMBOL AKSI -->
+      <div class="action-row" id="actionRow">
+        <button type="button" class="util-btn" id="btnUndo" title="Reset Taruhan">↺</button>
+        <button type="button" class="util-btn" id="btnRebet" title="Taruhan Ulang">⟳</button>
+        <button type="button" class="main-btn" id="btnMain">KONFIRMASI TARUHAN</button>
+        <button type="button" class="util-btn" id="btnDouble">2x</button>
+        <button type="button" class="util-btn" id="btnAutoplay" title="Autoplay">▶</button>
+      </div>
+
+      <!-- INFO PEMAIN -->
+      <div class="stats-bar">
+        <div><strong id="playersCount">1142</strong> DICAIRKAN <span class="green" id="cashedCount">0</span> · <span class="green" id="cashedSum">Rp 0</span></div>
+        <button type="button" class="info-link" id="btnOpenHistory">RIWAYAT</button>
+      </div>
+
+      <!-- STRIP RIWAYAT -->
+      <div class="history-strip" id="historyStrip"></div>
+    </div>
+
+    <!-- FOOTER SALDO & TOTAL TARUHAN / KEMENANGAN TERAKHIR -->
+    <div class="footer-bar">
+      <div class="footer-col">
+        <div class="f-lbl">SALDO</div>
+        <div class="f-val" id="footerBalance">Rp 1.990.000</div>
+      </div>
+      <div class="footer-col right">
+        <div class="f-lbl" id="footerRightLabel">TARUHAN TOTAL</div>
+        <div class="f-val" id="footerRightVal">Rp 0</div>
+      </div>
+    </div>
+
+    <!-- MODAL AUTOPLAY -->
+    <div class="modal-backdrop" id="modalAutoplay">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <span>AUTOPLAY</span>
+          <button type="button" class="close-modal" id="closeAutoplay">✕</button>
+        </div>
+        <div style="font-size:12px;color:#cbd5e1;">Pilih jumlah ronde otomatis dengan taruhan saat ini:</div>
+        <div class="auto-rounds-grid">
+          <button type="button" class="round-opt" data-rounds="5"><strong>5 RONDE</strong><span id="apCost5">Rp 10.000</span></button>
+          <button type="button" class="round-opt" data-rounds="10"><strong>10 RONDE</strong><span id="apCost10">Rp 20.000</span></button>
+          <button type="button" class="round-opt" data-rounds="25"><strong>25 RONDE</strong><span id="apCost25">Rp 50.000</span></button>
+          <button type="button" class="round-opt" data-rounds="100"><strong>100 RONDE</strong><span id="apCost100">Rp 200.000</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL RIWAYAT -->
+    <div class="modal-backdrop" id="modalHistory">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <span>RIWAYAT MULTIPLIER</span>
+          <button type="button" class="close-modal" id="closeHistory">✕</button>
+        </div>
+        <div class="hist-all-grid" id="allHistoryGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__errBannerShown = false;
+    window.addEventListener('error', function (ev) {
+      if (window.__errBannerShown) return;
+      window.__errBannerShown = true;
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:rgba(127,29,29,0.95);color:#fff;padding:10px;border-radius:8px;font:11px monospace;border:1px solid #fca5a5;';
+      box.textContent = 'JS Error: ' + (ev.message || 'unknown') + ' @ line ' + (ev.lineno || '?');
+      document.body && document.body.appendChild(box);
+    });
+  (function () {
+    const MIN_BET = 2000;
+    const MAX_BET = 1500000;
+
+    function parseRp(v) {
+      if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, Math.round(v)) : null;
+      if (typeof v === 'string') {
+        const n = Number(v.replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(n) ? Math.max(0, Math.round(n)) : null;
+      }
+      return null;
+    }
+
+    function formatRp(n) {
+      return 'Rp ' + Math.max(0, Math.round(Number(n) || 0)).toLocaleString('id-ID');
+    }
+
+    function formatMult(m) {
+      return Number(m || 1).toFixed(2).replace('.', ',') + 'x';
+    }
+
+    function readInitialWallet() {
+      try {
+        const qp = new URLSearchParams(window.location.search).get('initBal');
+        const qn = parseRp(qp);
+        if (qn !== null) return qn;
+
+        const v2 = parseRp(localStorage.getItem('elvora_slot_rp_balance_v2'));
+        if (v2 !== null) return v2;
+
+        const sesRaw = localStorage.getItem('elvora_mw_session');
+        if (sesRaw) {
+          const ses = JSON.parse(sesRaw);
+          if (ses && typeof ses === 'object') {
+            const sb = parseRp(ses.balance);
+            if (sb !== null) return sb;
+            const ss = parseRp(ses.saldo);
+            if (ss !== null) return ss;
+          }
+        }
+      } catch (_) {}
+      return 1990000;
+    }
+
+    let balance = readInitialWallet();
+    let betAmount = 2000;
+    let lastBetAmount = 2000;
+    let queuedBet = 0;
+    let activeBet = 0;
+    let initialRoundBet = 0;
+    let lastWinAmount = 0;
+
+    let phase = 'countdown'; // 'countdown' | 'closed' | 'flying' | 'crashed'
+    let countdownSec = 5;
+    let multiplier = 1.00;
+    let crashPoint = 2.00;
+    let roundSeq = 188972836;
+    let crashAtMs = 0;
+    let cashTossUntil = 0;
+    let cashTossStartMs = 0;
+    const flyingBills = [];
+    let idleGesture = 0;
+
+    let autoFullEnabled = false;
+    let autoFullTarget = 2.00;
+    let autoHalfEnabled = false;
+    let autoHalfTarget = 1.50;
+    let halfCashedDone = false;
+    let halfCashedPayout = 0;
+    let fullCashedDone = false;
+    let autoplayRemaining = 0;
+
+    let soundOn = true;
+    let playersCount = 1142;
+    let cashedCount = 0;
+    let cashedSum = 0;
+
+    const historyList = [1.42, 1.21, 4.16, 2.08, 3.16, 1.39, 2.73, 1.85, 6.40, 1.12, 2.52, 2.39];
+
+    // Director state dari port 3003 / 3000
+    let lastForceSeq = null;
+    let dirState = {
+      mode: 'auto_cycle',
+      lowStreakCount: 3,
+      cycleTargetX: 3.0,
+      cycleHighRand: false,
+      targetX: 10.0,
+      roundCounter: 0
+    };
+
+    function syncWallet(newBalance, pushParent) {
+      const clean = Math.max(0, Math.round(Number(newBalance) || 0));
+      balance = clean;
+      try {
+        localStorage.setItem('elvora_slot_rp_balance_v2', String(clean));
+        localStorage.setItem('saldo', String(clean));
+        localStorage.setItem('elvora_balance', String(clean));
+        localStorage.setItem('elvoraSaldo', String(clean));
+
+        const sesRaw = localStorage.getItem('elvora_mw_session');
+        if (sesRaw) {
+          const ses = JSON.parse(sesRaw);
+          if (ses && typeof ses === 'object') {
+            if ('balance' in ses) ses.balance = clean;
+            if ('saldo' in ses) ses.saldo = clean;
+            if (!('balance' in ses) && !('saldo' in ses)) ses.balance = clean;
+            localStorage.setItem('elvora_mw_session', JSON.stringify(ses));
+          }
+        }
+      } catch (_) {}
+
+      document.getElementById('footerBalance').textContent = formatRp(balance);
+      if (pushParent) {
+        try {
+          let uname = '';
+          const sesRaw = localStorage.getItem('elvora_mw_session');
+          if (sesRaw) {
+            const ses = JSON.parse(sesRaw);
+            if (ses && ses.username) uname = String(ses.username);
+          }
+          if (!uname) uname = localStorage.getItem('elvora_username') || localStorage.getItem('elvora_active_user') || '';
+          fetch('/api/elvora-sync-balance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: uname, balance: clean, currentGame: 'Spaceman' })
+          }).catch(() => {});
+        } catch (_) {}
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'SPACEMAN_BALANCE_SYNC', balance: clean }, '*');
+          } catch (_) {}
+        }
+      }
+    }
+
+    window.addEventListener('message', function (ev) {
+      if (!ev || !ev.data) return;
+      if (ev.data.type === 'LOBBY_BALANCE_UPDATE') {
+        if (queuedBet > 0 || activeBet > 0 || phase === 'flying') return;
+        const nextB = parseRp(ev.data.balance);
+        if (nextB !== null && nextB !== balance) {
+          syncWallet(nextB, false);
+        }
+      }
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    let winTimer = null;
+    function showWinBanner(amount) {
+      const el = document.getElementById('winBanner');
+      const amtEl = document.getElementById('winBannerAmt');
+      if (!el || !amtEl) return;
+      amtEl.textContent = '+' + formatRp(amount);
+      el.classList.add('show');
+      clearTimeout(winTimer);
+      winTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    let audioCtx = null;
+    function beep(freq, dur, type) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.04;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + (dur || 80) / 1000);
+      } catch (_) {}
+    }
+
+    function pickCrashPoint() {
+      const m = dirState.mode || 'auto_cycle';
+      if (m === 'win_safe') return Number((50.0 + Math.random() * 50.0).toFixed(2));
+      if (m === 'lose_crash') return Number((1.03 + Math.random() * 0.28).toFixed(2));
+      if (m === 'custom_x') return Number(Math.max(1.01, Number(dirState.targetX) || 10.0).toFixed(2));
+      if (m === 'auto_cycle') {
+        const n = Math.max(1, Number(dirState.lowStreakCount) || 3);
+        const step = Number(dirState.roundCounter || 0) % (n + 1);
+        if (step < n) return Number((1.04 + Math.random() * 0.34).toFixed(2));
+        const base = Math.max(1.05, Number(dirState.cycleTargetX) || 3.0);
+        if (dirState.cycleHighRand) {
+          const hi = Math.max(base + 2, 35.0);
+          return Number((base + Math.random() * (hi - base)).toFixed(2));
+        }
+        return Number(base.toFixed(2));
+      }
+      const r = Math.random();
+      if (r < 0.36) return Number((1.05 + Math.random() * 1.05).toFixed(2));
+      if (r < 0.80) return Number((2.10 + Math.random() * 6.50).toFixed(2));
+      return Number((8.60 + Math.random() * 24.0).toFixed(2));
+    }
+
+    function renderHistory() {
+      const strip = document.getElementById('historyStrip');
+      const allGrid = document.getElementById('allHistoryGrid');
+      const statusTxt = phase === 'flying' ? 'TERBANG' : (phase === 'countdown' ? countdownSec + 'S' : 'TUNGGU');
+      let html = '<span class="status-pill">' + statusTxt + '</span>';
+      let modalHtml = '';
+      for (let i = 0; i < historyList.length; i++) {
+        const val = historyList[i];
+        const cls = val < 2 ? 'hist-low' : (val < 5 ? 'hist-mid' : 'hist-high');
+        const pill = '<span class="hist-pill ' + cls + '">' + formatMult(val) + '</span>';
+        if (i < 10) html += pill;
+        modalHtml += pill;
+      }
+      strip.innerHTML = html;
+      allGrid.innerHTML = modalHtml;
+    }
+
+    
+    /* ELVORA-BTN-BIND-FIX-START */
+    function bindSpacemanActionButtons() {
+      const bUndo = document.getElementById('btnUndo');
+      const bRebet = document.getElementById('btnRebet');
+      const bMain = document.getElementById('btnMain');
+      const bDouble = document.getElementById('btnDouble');
+      const bAuto = document.getElementById('btnAutoplay');
+
+      if (bUndo) {
+        bUndo.onclick = function () {
+          if (queuedBet > 0 || activeBet > 0 || phase === 'closed') return;
+          betAmount = MIN_BET;
+          updateUI();
+        };
+      }
+
+      if (bRebet) {
+        bRebet.onclick = function () {
+          if (queuedBet > 0 || activeBet > 0 || phase === 'closed' || phase === 'flying') return;
+          betAmount = lastBetAmount || MIN_BET;
+          if (phase === 'countdown') {
+            if (placeQueuedBet(betAmount)) {
+              showToast('Taruhan dikonfirmasi: ' + formatRp(queuedBet));
+            }
+          } else {
+            updateUI();
+          }
+        };
+      }
+
+      if (bMain) {
+        bMain.onclick = function () {
+          if (phase === 'flying' && activeBet > 0 && !fullCashedDone) {
+            cashout(halfCashedDone ? 1 : (autoHalfEnabled && !halfCashedDone ? 0.5 : 1));
+            return;
+          }
+          if (phase === 'closed' || phase === 'flying') return;
+          if (queuedBet > 0) {
+            cancelQueuedBet();
+          } else if (placeQueuedBet(betAmount)) {
+            showToast('Taruhan dikonfirmasi: ' + formatRp(queuedBet));
+          }
+        };
+      }
+
+      if (bDouble) {
+        bDouble.onclick = function () {
+          if (queuedBet > 0 || activeBet > 0 || phase === 'closed') return;
+          betAmount = Math.min(MAX_BET, betAmount * 2);
+          updateUI();
+        };
+      }
+
+      if (bAuto) {
+        bAuto.onclick = function () {
+          if (autoplayRemaining > 0) {
+            autoplayRemaining = 0;
+            showToast('Autoplay dihentikan');
+            updateUI();
+            return;
+          }
+          const c5 = document.getElementById('apCost5');
+          const c10 = document.getElementById('apCost10');
+          const c25 = document.getElementById('apCost25');
+          const c100 = document.getElementById('apCost100');
+          const modal = document.getElementById('modalAutoplay');
+          if (c5) c5.textContent = formatRp(betAmount * 5);
+          if (c10) c10.textContent = formatRp(betAmount * 10);
+          if (c25) c25.textContent = formatRp(betAmount * 25);
+          if (c100) c100.textContent = formatRp(betAmount * 100);
+          if (modal) modal.classList.add('open');
+        };
+      }
+    }
+    /* ELVORA-BTN-BIND-FIX-END */
+
+    function updateUI() {
+      document.getElementById('betDisplay').textContent = formatRp(activeBet > 0 ? activeBet : betAmount);
+      document.getElementById('valAutoFull').textContent = formatMult(autoFullTarget);
+      document.getElementById('valAutoHalf').textContent = formatMult(autoHalfTarget);
+      document.getElementById('toggleAutoFull').classList.toggle('on', autoFullEnabled);
+      document.getElementById('toggleAutoHalf').classList.toggle('on', autoHalfEnabled);
+
+      const lockToggles = (phase === 'flying' || phase === 'closed');
+      document.getElementById('cardAutoFull').classList.toggle('locked', lockToggles);
+      document.getElementById('cardAutoHalf').classList.toggle('locked', lockToggles);
+
+      document.getElementById('playersCount').textContent = String(playersCount);
+      document.getElementById('cashedCount').textContent = String(cashedCount);
+      document.getElementById('cashedSum').textContent = formatRp(cashedSum);
+      document.getElementById('roundLabel').textContent = '#' + roundSeq;
+
+      const fRightLbl = document.getElementById('footerRightLabel');
+      const fRightVal = document.getElementById('footerRightVal');
+      if (activeBet > 0 || queuedBet > 0) {
+        fRightLbl.textContent = 'TARUHAN TOTAL';
+        fRightVal.textContent = formatRp(activeBet || queuedBet);
+      } else if (lastWinAmount > 0) {
+        fRightLbl.textContent = 'KEMENANGAN TERAKHIR';
+        fRightVal.textContent = formatRp(lastWinAmount);
+      } else {
+        fRightLbl.textContent = 'TARUHAN TOTAL';
+        fRightVal.textContent = 'Rp 0';
+      }
+
+      const actionRow = document.getElementById('actionRow');
+      const chipBtns = document.querySelectorAll('.chip-btn');
+      const minusBtn = document.getElementById('btnBetMinus');
+      const plusBtn = document.getElementById('btnBetPlus');
+      const editingDisabled = (queuedBet > 0 || activeBet > 0 || phase === 'closed');
+      chipBtns.forEach(b => { b.disabled = editingDisabled; });
+      minusBtn.disabled = editingDisabled;
+      plusBtn.disabled = editingDisabled;
+
+      if (phase === 'flying' && activeBet > 0 && !fullCashedDone) {
+        actionRow.classList.add('cashout-mode');
+        const fullPay = Math.round(activeBet * multiplier);
+        const halfPay = Math.round((activeBet * 0.5) * multiplier);
+        if (!document.getElementById('btnCashFull')) {
+          actionRow.innerHTML =
+            '<button type="button" class="main-btn" id="btnCashFull">CAIRKAN<small>' + formatRp(fullPay) + '</small></button>' +
+            (halfCashedDone
+              ? '<button type="button" class="main-btn cashed-done">SUDAH CAIR 50%<small>' + formatRp(halfCashedPayout) + '</small></button>'
+              : '<button type="button" class="main-btn cashout-half" id="btnCashHalf">CAIRKAN 50%<small>' + formatRp(halfPay) + '</small></button>');
+          const bf = document.getElementById('btnCashFull');
+          if (bf) bf.onclick = () => cashout(1);
+          const bh = document.getElementById('btnCashHalf');
+          if (bh) bh.onclick = () => cashout(0.5);
+        } else {
+          const bf = document.getElementById('btnCashFull');
+          if (bf) bf.innerHTML = 'CAIRKAN<small>' + formatRp(fullPay) + '</small>';
+          const bh = document.getElementById('btnCashHalf');
+          if (bh && !halfCashedDone) bh.innerHTML = 'CAIRKAN 50%<small>' + formatRp(halfPay) + '</small>';
+        }
+      } else {
+        actionRow.classList.remove('cashout-mode');
+        const apLabel = autoplayRemaining > 0 ? String(autoplayRemaining) : '▶';
+        const apClass = autoplayRemaining > 0 ? 'util-btn active-auto' : 'util-btn';
+        let mainCls = 'main-btn';
+        let mainTxt = 'KONFIRMASI TARUHAN';
+        let mainDisabled = false;
+
+        if (phase === 'closed') {
+          mainTxt = 'TARUHAN DITUTUP';
+          mainDisabled = true;
+        } else if (queuedBet > 0) {
+          mainCls += ' cancel';
+          mainTxt = 'BATALKAN';
+        } else if (phase === 'flying') {
+          mainTxt = 'TARUHAN RONDE BERIKUTNYA';
+        }
+
+        if (!document.getElementById('btnMain')) {
+          actionRow.innerHTML =
+            '<button type="button" class="util-btn" id="btnUndo" ' + (editingDisabled ? 'disabled' : '') + '>↺</button>' +
+            '<button type="button" class="util-btn" id="btnRebet" ' + (editingDisabled ? 'disabled' : '') + '>⟳</button>' +
+            '<button type="button" class="' + mainCls + '" id="btnMain" ' + (mainDisabled ? 'disabled' : '') + '>' + mainTxt + '</button>' +
+            '<button type="button" class="util-btn" id="btnDouble" ' + (editingDisabled ? 'disabled' : '') + '>2x</button>' +
+            '<button type="button" class="' + apClass + '" id="btnAutoplay">' + apLabel + '</button>';
+          bindStandardButtons();
+        } else {
+          const bUndo = document.getElementById('btnUndo');
+          const bRebet = document.getElementById('btnRebet');
+          const bMain = document.getElementById('btnMain');
+          const bDouble = document.getElementById('btnDouble');
+          const bAuto = document.getElementById('btnAutoplay');
+          if (bUndo) bUndo.disabled = editingDisabled;
+          if (bRebet) bRebet.disabled = editingDisabled;
+          if (bMain) {
+            bMain.className = mainCls;
+            bMain.disabled = mainDisabled;
+            bMain.textContent = mainTxt;
+          }
+          if (bDouble) bDouble.disabled = editingDisabled;
+          if (bAuto) {
+            bAuto.className = apClass;
+            bAuto.textContent = apLabel;
+          }
+        }
+      }
+
+        if (typeof bindSpacemanActionButtons === "function") bindSpacemanActionButtons();
+}
+
+    function placeQueuedBet(amount) {
+      const clean = Math.min(MAX_BET, Math.max(MIN_BET, Math.round(amount)));
+      if (balance < clean) {
+        showToast('Saldo tidak mencukupi');
+        autoplayRemaining = 0;
+        return false;
+      }
+      queuedBet = clean;
+      lastBetAmount = clean;
+      syncWallet(balance - queuedBet, true);
+      beep(520, 70, 'triangle');
+      updateUI();
+      return true;
+    }
+
+    function cancelQueuedBet() {
+      if (queuedBet <= 0 || phase === 'closed') return;
+      syncWallet(balance + queuedBet, true);
+      queuedBet = 0;
+      autoplayRemaining = 0;
+      showToast('Taruhan dibatalkan');
+      updateUI();
+    }
+
+    function cashout(ratio) {
+      if (activeBet > 0 && (phase === 'flying' || phase === 'crashed')) {
+        triggerCashToss(ratio < 0.99 ? 16 : 22);
+      }
+      if (phase !== 'flying' || activeBet <= 0 || fullCashedDone) return;
+      if (ratio === 0.5 && !halfCashedDone) {
+        const halfBet = Math.round(activeBet * 0.5);
+        const payout = Math.round(halfBet * multiplier);
+        halfCashedDone = true;
+        halfCashedPayout = payout;
+        activeBet = Math.max(0, activeBet - halfBet);
+        lastWinAmount += payout;
+        syncWallet(balance + payout, true);
+        showWinBanner(payout);
+        beep(880, 130, 'triangle');
+      } else {
+        const payout = Math.round(activeBet * multiplier);
+        fullCashedDone = true;
+        activeBet = 0;
+        lastWinAmount += payout;
+        syncWallet(balance + payout, true);
+        showWinBanner(payout);
+        beep(980, 160, 'triangle');
+      }
+      cashedCount += 1;
+      updateUI();
+    }
+
+    function bindStandardButtons() {
+      const bUndo = document.getElementById('btnUndo');
+      const bRebet = document.getElementById('btnRebet');
+      const bMain = document.getElementById('btnMain');
+      const bDouble = document.getElementById('btnDouble');
+      const bAuto = document.getElementById('btnAutoplay');
+
+      if (bUndo) bUndo.onclick = () => {
+        betAmount = MIN_BET;
+        updateUI();
+      };
+      if (bRebet) bRebet.onclick = () => {
+        betAmount = lastBetAmount;
+        placeQueuedBet(betAmount);
+      };
+      if (bMain) bMain.onclick = () => {
+        if (queuedBet > 0) {
+          cancelQueuedBet();
+        } else {
+          if (placeQueuedBet(betAmount)) {
+            showToast('Taruhan dikonfirmasi: ' + formatRp(queuedBet));
+          }
+        }
+      };
+      if (bDouble) bDouble.onclick = () => {
+        betAmount = Math.min(MAX_BET, betAmount * 2);
+        updateUI();
+      };
+      if (bAuto) bAuto.onclick = () => {
+        if (autoplayRemaining > 0) {
+          autoplayRemaining = 0;
+          showToast('Autoplay dihentikan');
+          updateUI();
+          return;
+        }
+        document.getElementById('apCost5').textContent = formatRp(betAmount * 5);
+        document.getElementById('apCost10').textContent = formatRp(betAmount * 10);
+        document.getElementById('apCost25').textContent = formatRp(betAmount * 25);
+        document.getElementById('apCost100').textContent = formatRp(betAmount * 100);
+        document.getElementById('modalAutoplay').classList.add('open');
+      };
+    }
+
+    // Event kontrol statis
+    document.querySelectorAll('.chip-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (queuedBet > 0 || activeBet > 0) return;
+        const add = Number(btn.dataset.add || 0);
+        betAmount = Math.min(MAX_BET, betAmount + add);
+        updateUI();
+      };
+    });
+
+    document.getElementById('btnBetMinus').onclick = () => {
+      if (queuedBet > 0 || activeBet > 0) return;
+      betAmount = Math.max(MIN_BET, betAmount - 2000);
+      updateUI();
+    };
+    document.getElementById('btnBetPlus').onclick = () => {
+      if (queuedBet > 0 || activeBet > 0) return;
+      betAmount = Math.min(MAX_BET, betAmount + 2000);
+      updateUI();
+    };
+
+    // Toggle Auto Cashout (terkunci saat flying/closed, otomatis reset saat crashed)
+    document.getElementById('toggleAutoFull').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') {
+        showToast('Terkunci selama ronde berjalan');
+        return;
+      }
+      autoFullEnabled = !autoFullEnabled;
+      updateUI();
+    };
+    document.getElementById('toggleAutoHalf').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') {
+        showToast('Terkunci selama ronde berjalan');
+        return;
+      }
+      autoHalfEnabled = !autoHalfEnabled;
+      updateUI();
+    };
+
+    document.getElementById('btnFullMinus').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') return;
+      autoFullTarget = Math.max(1.10, Number((autoFullTarget - 0.10).toFixed(2)));
+      updateUI();
+    };
+    document.getElementById('btnFullPlus').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') return;
+      autoFullTarget = Math.min(50.00, Number((autoFullTarget + 0.10).toFixed(2)));
+      updateUI();
+    };
+    document.getElementById('btnHalfMinus').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') return;
+      autoHalfTarget = Math.max(1.10, Number((autoHalfTarget - 0.10).toFixed(2)));
+      updateUI();
+    };
+    document.getElementById('btnHalfPlus').onclick = () => {
+      if (phase === 'flying' || phase === 'closed') return;
+      autoHalfTarget = Math.min(50.00, Number((autoHalfTarget + 0.10).toFixed(2)));
+      updateUI();
+    };
+
+    document.querySelectorAll('.round-opt').forEach(btn => {
+      btn.onclick = () => {
+        const r = Number(btn.dataset.rounds || 0);
+        autoplayRemaining = r;
+        document.getElementById('modalAutoplay').classList.remove('open');
+        if (phase === 'countdown' && queuedBet === 0) {
+          if (placeQueuedBet(betAmount)) autoplayRemaining = Math.max(0, autoplayRemaining - 1);
+        }
+        updateUI();
+      };
+    });
+
+    document.getElementById('closeAutoplay').onclick = () => document.getElementById('modalAutoplay').classList.remove('open');
+    document.getElementById('btnOpenHistory').onclick = () => document.getElementById('modalHistory').classList.add('open');
+    document.getElementById('btnHistoryModal').onclick = () => document.getElementById('modalHistory').classList.add('open');
+    document.getElementById('closeHistory').onclick = () => document.getElementById('modalHistory').classList.remove('open');
+    document.getElementById('btnSound').onclick = function () {
+      soundOn = !soundOn;
+      this.textContent = soundOn ? '🔊' : '🔇';
+    };
+
+    // =====================================================================
+    // SIKLUS FASE GAME (COUNTDOWN -> CLOSED -> FLYING -> CRASHED)
+    // =====================================================================
+    let phaseTimer = null;
+    const smokeParticles = [];
+
+    function spawnCrashSmoke(x, y) {
+      smokeParticles.length = 0;
+      for (let i = 0; i < 22; i++) {
+        const a = (Math.PI * 2 * i) / 22 + Math.random() * 0.3;
+        const spd = 1.4 + Math.random() * 3.5;
+        smokeParticles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          r: 5 + Math.random() * 9,
+          life: 1,
+          color: i % 3 === 0 ? '#fb923c' : (i % 2 === 0 ? '#f87171' : '#cbd5e1')
+        });
+      }
+    }
+
+    function enterCountdown() {
+      clearInterval(phaseTimer);
+      phase = 'countdown';
+      countdownSec = 5;
+      multiplier = 1.00;
+      activeBet = 0;
+      halfCashedDone = false;
+      halfCashedPayout = 0;
+      fullCashedDone = false;
+      roundSeq += 1;
+      idleGesture = roundSeq % 3;
+      playersCount = 1080 + Math.floor(Math.random() * 160);
+      cashedCount = 0;
+      cashedSum = 0;
+
+      document.getElementById('arenaWrap').classList.remove('crashed-bg');
+      const mEl = document.getElementById('multDisplay');
+      mEl.className = 'mult-val';
+      mEl.textContent = '1,00x';
+
+      const pEl = document.getElementById('phaseLabel');
+      pEl.className = 'phase-label';
+      pEl.innerHTML = 'PERMAINAN BERIKUTNYA DALAM <span>5S</span>';
+
+      if (autoplayRemaining > 0 && queuedBet === 0) {
+        if (placeQueuedBet(betAmount)) {
+          autoplayRemaining = Math.max(0, autoplayRemaining - 1);
+        }
+      }
+
+      renderHistory();
+      updateUI();
+
+      phaseTimer = setInterval(() => {
+        if (phase !== 'countdown') return;
+        countdownSec -= 1;
+        if (countdownSec > 0) {
+          pEl.innerHTML = 'PERMAINAN BERIKUTNYA DALAM <span>' + countdownSec + 'S</span>';
+          renderHistory();
+          beep(countdownSec <= 3 ? 520 : 420, 50, 'sine');
+        } else {
+          clearInterval(phaseTimer);
+          enterClosedPhase();
+        }
+      }, 1000);
+    }
+
+    function enterClosedPhase() {
+      phase = 'closed';
+      const pEl = document.getElementById('phaseLabel');
+      pEl.className = 'phase-label';
+      pEl.textContent = queuedBet > 0 ? 'TARUHAN DITERIMA' : 'TARUHAN DITUTUP';
+      updateUI();
+      setTimeout(() => {
+        enterFlyingPhase();
+      }, 850);
+    }
+
+    function enterFlyingPhase() {
+      phase = 'flying';
+      multiplier = 1.00;
+      crashPoint = pickCrashPoint();
+      activeBet = queuedBet;
+      initialRoundBet = activeBet;
+      queuedBet = 0;
+      if (activeBet > 0) lastWinAmount = 0;
+
+      const mEl = document.getElementById('multDisplay');
+      mEl.className = 'mult-val flying';
+      mEl.textContent = '1,00x';
+
+      const pEl = document.getElementById('phaseLabel');
+      pEl.className = 'phase-label';
+      pEl.textContent = activeBet > 0 ? 'SEDANG TERBANG' : 'TUNGGU RONDE BERIKUTNYA';
+
+      renderHistory();
+      updateUI();
+    }
+
+    function enterCrashedPhase() {
+      if (phase === 'crashed') return;
+      phase = 'crashed';
+      const finalM = Number(multiplier.toFixed(2));
+      historyList.unshift(finalM);
+      if (historyList.length > 40) historyList.pop();
+
+      activeBet = 0;
+      queuedBet = 0;
+
+      // Reset otomatis toggle auto-cashout saat ronde nabrak
+      autoFullEnabled = false;
+      autoHalfEnabled = false;
+
+      document.getElementById('arenaWrap').classList.add('crashed-bg');
+      const mEl = document.getElementById('multDisplay');
+      mEl.className = 'mult-val crashed';
+      mEl.textContent = formatMult(finalM);
+
+      const pEl = document.getElementById('phaseLabel');
+      pEl.className = 'phase-label crashed';
+      pEl.textContent = 'TERTABRAK';
+
+      crashAtMs = performance.now();
+      const pos = window.__astroScreenPos || { x: 180, y: 90 };
+      spawnCrashSmoke(pos.x, pos.y);
+      beep(165, 250, 'sawtooth');
+
+      
+    /* ELVORA-CLICK-GUARD-START */
+    document.addEventListener('click', function (ev) {
+      const target = ev && ev.target ? ev.target.closest('button, [role="button"], .chip-btn, .toggle-pill, .round-opt') : null;
+      if (!target) return;
+      try {
+        if (target.id === 'btnOpenHistory' || target.id === 'btnHistoryModal') {
+          const m = document.getElementById('modalHistory');
+          if (m) m.classList.add('open');
+        } else if (target.id === 'closeHistory') {
+          const m = document.getElementById('modalHistory');
+          if (m) m.classList.remove('open');
+        } else if (target.id === 'closeAutoplay') {
+          const m = document.getElementById('modalAutoplay');
+          if (m) m.classList.remove('open');
+        }
+      } catch (e) {
+        console.warn('Click guard error:', e);
+      }
+    }, true);
+    /* ELVORA-CLICK-GUARD-END */
+    syncWallet(balance, true);
+      renderHistory();
+      updateUI();
+
+      // Beritahu director port 3003 & 3000 bahwa 1 ronde selesai
+      fetch('/api/game-director', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nextRoundTick: true })
+      }).catch(() => {});
+
+      setTimeout(() => { enterCountdown(); }, 3000);
+    }
+
+    // =====================================================================
+    // KANVAS & VISUAL GALAKSI, PLANET 3D & ASTRONOT CHIBI DINAMIS (100% REVISI)
+    // =====================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+/* ELVORA-HD-CANVAS-START */
+    function syncElvoraHdCanvas() {
+      if (!canvas || !ctx) return;
+      const wrap = document.getElementById('arenaWrap') || canvas.parentElement;
+      const rect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+      const cssW = Math.max(240, Math.round(rect.width || window.innerWidth || 360));
+      const cssH = Math.max(180, Math.round(rect.height || 260));
+      const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+      if (canvas._cssW !== cssW || canvas._cssH !== cssH || canvas._dpr !== dpr) {
+        canvas._cssW = cssW;
+        canvas._cssH = cssH;
+        canvas._dpr = dpr;
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
+    window.addEventListener('resize', syncElvoraHdCanvas);
+    /* ELVORA-HD-CANVAS-END */
+
+    // 3 lapis bintang paralaks + bintang jatuh
+    const starLayers = [
+      Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random() * 0.92, r: 0.7 + Math.random() * 0.8, spd: 0.0005, ph: Math.random() * 6 })),
+      Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random() * 0.90, r: 1.1 + Math.random() * 1.1, spd: 0.0014, ph: Math.random() * 6 })),
+      Array.from({ length: 12 }, () => ({ x: Math.random(), y: Math.random() * 0.85, r: 1.6 + Math.random() * 1.2, spd: 0.0028, ph: Math.random() * 6 }))
+    ];
+    const shootingStars = [];
+
+    // Planet latar paralaks yang terus bergerak lambat & halus
+    const bgPlanets = [
+      { x: 0.16, y: 0.20, r: 22, speed: 0.00022, c1: '#bae6fd', c2: '#0284c7', c3: '#082f49', cCrash1: '#fecaca', cCrash2: '#dc2626', cCrash3: '#450a0a', ring: false, craters: true },
+      { x: 0.84, y: 0.26, r: 18, speed: 0.00032, c1: '#fed7aa', c2: '#ea580c', c3: '#431407', cCrash1: '#fda4af', cCrash2: '#be123c', cCrash3: '#4c0519', ring: true, craters: false },
+      { x: 0.74, y: 0.62, r: 11, speed: 0.00018, c1: '#e9d5ff', c2: '#7e22ce', c3: '#2e1065', cCrash1: '#fecdd3', cCrash2: '#9f1239', cCrash3: '#4c0519', ring: false, craters: false },
+      { x: 0.24, y: 0.56, r: 9,  speed: 0.00014, c1: '#a7f3d0', c2: '#059669', c3: '#022c22', cCrash1: '#fed7aa', cCrash2: '#c2410c', cCrash3: '#431407', ring: true, craters: false }
+    ];
+
+    const trailSparks = [];
+
+    
+    function triggerCashToss(count) {
+      try {
+        if (typeof activeBet !== 'number' || activeBet <= 0) return;
+        const n = count || 22;
+        const nowT = performance.now();
+        cashTossStartMs = nowT;
+        cashTossUntil = nowT + 2900;
+        const pos = window.__astroScreenPos || {
+          x: (typeof canvas !== 'undefined' && canvas && canvas.width ? canvas.width * 0.55 : 180),
+          y: (typeof canvas !== 'undefined' && canvas && canvas.height ? canvas.height * 0.45 : 110)
+        };
+        for (let i = 0; i < n; i++) {
+          const ang = -Math.PI * 0.92 + Math.random() * Math.PI * 1.05;
+          const spd = 1.4 + Math.random() * 3.2;
+          flyingBills.push({
+            x: pos.x + 14 + (Math.random() - 0.5) * 14,
+            y: pos.y + 8 + (Math.random() - 0.5) * 12,
+            vx: Math.cos(ang) * spd + 0.65,
+            vy: Math.sin(ang) * spd - 1.15,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.25,
+            w: 6.2 + Math.random() * 0.8,
+            h: 3.2 + Math.random() * 0.4,
+            life: 1,
+            phaseOffset: Math.random() * Math.PI * 2,
+            tone: i % 3
+          });
+        }
+      } catch (_) {}
+    }
+
+    function drawCyberAstronaut(x, y, scale, tNow, modeState, isTossing) {
+      const _isFly = modeState === 'flying';
+      const _isCrash = modeState === 'crashed';
+      const activeAstro = _isCrash
+        ? (__elvoraSprites.astroCrash || __elvoraSprites.astro)
+        : (_isFly
+          ? (__elvoraSprites.astroFly || __elvoraSprites.astro)
+          : __elvoraSprites.astro);
+
+      if (activeAstro) {
+        const baseSc = (typeof scale === 'number' && scale > 0) ? scale : 0.95;
+        const sc = baseSc * 0.92;
+        const floatY = _isFly ? Math.sin(tNow / 160) * 5.5 : (_isCrash ? Math.sin(tNow / 240) * 3.0 : Math.sin(tNow / 260) * 3.8);
+        const pulse = 1 + Math.sin(tNow / 150) * (_isFly ? 0.035 : 0.015);
+        const sz = 104 * sc * pulse;
+
+        ctx.save();
+        ctx.translate(x, y + floatY);
+
+        if (_isFly) {
+          ctx.rotate(Math.sin(tNow / 220) * 0.05);
+          const aura = ctx.createRadialGradient(-16 * sc, 16 * sc, 2, -16 * sc, 16 * sc, 32 * sc);
+          aura.addColorStop(0, 'rgba(34, 211, 238, 0.55)');
+          aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(-16 * sc, 16 * sc, 32 * sc, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (_isCrash) {
+          ctx.rotate(Math.sin(tNow / 240) * 0.16);
+        } else {
+          ctx.rotate(Math.sin(tNow / 360) * 0.06);
+        }
+
+        ctx.shadowColor = _isFly ? 'rgba(34, 211, 238, 0.42)' : 'rgba(168, 85, 247, 0.28)';
+        ctx.shadowBlur = _isFly ? 14 : 8;
+        ctx.drawImage(activeAstro, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+        return;
+      }
+      const baseSc = (typeof scale === 'number' && scale > 0) ? scale : 0.85;
+      const sc = baseSc * 0.70;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(sc, sc);
+
+      const floatY = Math.sin(tNow / 270) * 1.2;
+      const sway = Math.sin(tNow / 350);
+      const isFly = modeState === 'flying';
+      const isCrash = modeState === 'crashed';
+
+      ctx.fillStyle = 'rgba(7, 11, 26, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(0, 17.5 + floatY, 9.5, 2.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isFly) ctx.rotate(-0.11 + sway * 0.025);
+      else if (isCrash) ctx.rotate(sway * 0.055);
+      else ctx.rotate(sway * 0.02);
+
+      const capeGrad = ctx.createLinearGradient(-3, -4 + floatY, -23, 10 + floatY);
+      if (isCrash) {
+        capeGrad.addColorStop(0, '#fb7185');
+        capeGrad.addColorStop(1, '#881337');
+      } else {
+        capeGrad.addColorStop(0, '#22d3ee');
+        capeGrad.addColorStop(0.55, '#a855f7');
+        capeGrad.addColorStop(1, '#ec4899');
+      }
+      ctx.fillStyle = capeGrad;
+      ctx.beginPath();
+      if (isFly) {
+        ctx.moveTo(-3, -4 + floatY);
+        ctx.quadraticCurveTo(-14, -8.5 + floatY + sway * 1.5, -23, -2 + floatY + sway * 1.0);
+        ctx.quadraticCurveTo(-14, 4.5 + floatY - sway * 0.8, -3, 2.5 + floatY);
+      } else {
+        ctx.moveTo(-7.5, -3.5 + floatY);
+        ctx.quadraticCurveTo(-13.5, 5 + floatY + sway * 0.7, -11.5, 14.5 + floatY + sway * 0.8);
+        ctx.quadraticCurveTo(0, 16.5 + floatY, 11.5, 14.5 + floatY - sway * 0.8);
+        ctx.quadraticCurveTo(13.5, 5 + floatY - sway * 0.7, 7.5, -3.5 + floatY);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      const jpGrad = ctx.createLinearGradient(-12.5, -6.5 + floatY, -5.5, 9.5 + floatY);
+      jpGrad.addColorStop(0, '#f8fafc');
+      jpGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = jpGrad;
+      ctx.beginPath();
+      ctx.roundRect(-12.2, -5.8 + floatY, 7.0, 13.6, 3.0);
+      ctx.fill();
+
+      if (!isCrash) {
+        const thrustH = (isFly ? 6.0 : 2.6) + Math.sin(tNow / 100) * 0.9;
+        const tGrad = ctx.createLinearGradient(-8.7, 7.8 + floatY, -8.7, 7.8 + thrustH + floatY);
+        tGrad.addColorStop(0, '#ffffff');
+        tGrad.addColorStop(0.6, '#22d3ee');
+        tGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = tGrad;
+        ctx.beginPath();
+        ctx.moveTo(-10.6, 7.8 + floatY);
+        ctx.lineTo(-8.7, 7.8 + thrustH + floatY);
+        ctx.lineTo(-6.8, 7.8 + floatY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const drawBoot = (bx, by, rotB) => {
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(rotB);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.roundRect(-3.2, 0, 6.4, 7.8, 2.8);
+        ctx.fill();
+        ctx.fillStyle = isCrash ? '#e11d48' : '#2563eb';
+        ctx.beginPath();
+        ctx.roundRect(-4.0, 6.0, 8.0, 4.8, 2.4);
+        ctx.fill();
+        ctx.restore();
+      };
+      if (isFly) {
+        drawBoot(-4.4, 7.8 + floatY, 0.28 + sway * 0.05);
+        drawBoot(3.7, 7.8 + floatY, 0.10 - sway * 0.05);
+      } else if (isCrash) {
+        drawBoot(-4.6, 8.0 + floatY, 0.10 + sway * 0.04);
+        drawBoot(4.6, 8.0 + floatY, -0.12 - sway * 0.04);
+      } else {
+        drawBoot(-4.6, 8.0 + floatY, -0.02 + sway * 0.025);
+        drawBoot(4.6, 8.0 + floatY, 0.02 - sway * 0.025);
+      }
+
+      const suitG = ctx.createRadialGradient(-2.8, 0 + floatY, 1.0, 0, 2.5 + floatY, 15);
+      suitG.addColorStop(0, '#ffffff');
+      suitG.addColorStop(0.65, '#cbd5e1');
+      suitG.addColorStop(1, '#334155');
+      ctx.fillStyle = suitG;
+      ctx.beginPath();
+      ctx.ellipse(0, 2.5 + floatY, 10.6, 9.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isCrash ? '#e11d48' : '#2563eb';
+      ctx.beginPath();
+      ctx.roundRect(-8.8, 3.6 + floatY, 17.6, 2.5, 1.25);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(4.6, 4.0 + floatY, 4.0, 3.8, 1.1);
+      ctx.roundRect(-8.6, 4.0 + floatY, 4.0, 3.8, 1.1);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, -0.5 + floatY, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isCrash ? '#fb7185' : '#22d3ee';
+      ctx.beginPath();
+      ctx.arc(0, -0.5 + floatY, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawArm = (ax, ay, rotA) => {
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(rotA);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.roundRect(-2.8, 0, 5.6, 9.2, 2.8);
+        ctx.fill();
+        ctx.fillStyle = isCrash ? '#fda4af' : '#67e8f9';
+        ctx.beginPath();
+        ctx.arc(0, 9.8, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      if (isTossing) {
+        const cyc = (tNow % 540) / 540;
+        const rightAngle = cyc < 0.45
+          ? (0.20 + (cyc / 0.45) * 0.35)
+          : (0.55 - ((cyc - 0.45) / 0.55) * 1.9);
+        const leftAngle = 0.35 + Math.sin(tNow / 150) * 0.18;
+        drawArm(-8.6, -2.0 + floatY, leftAngle);
+        drawArm(8.6, -2.0 + floatY, rightAngle);
+      } else if (isFly) {
+        drawArm(-8.6, -2.0 + floatY, 0.65 + sway * 0.06);
+        drawArm(8.6, -2.0 + floatY, -1.08 + sway * 0.07);
+      } else if (isCrash) {
+        drawArm(-9.2, -2.5 + floatY, -1.10 + sway * 0.08);
+        drawArm(9.2, -2.5 + floatY, 1.10 - sway * 0.08);
+      } else {
+        drawArm(-8.6, -2.0 + floatY, 0.25 + sway * 0.09);
+        drawArm(8.6, -2.0 + floatY, -1.45 + sway * 0.11);
+      }
+
+      ctx.save();
+      ctx.translate(0, -14.2 + floatY);
+      ctx.fillStyle = isCrash ? '#f43f5e' : '#22d3ee';
+      ctx.beginPath();
+      ctx.roundRect(-14.2, -3.1, 2.8, 6.2, 1.4);
+      ctx.roundRect(11.4, -3.1, 2.8, 6.2, 1.4);
+      ctx.fill();
+
+      const hGrad = ctx.createRadialGradient(-4.2, -5.0, 1.0, 0, 0, 14.2);
+      hGrad.addColorStop(0, '#ffffff');
+      hGrad.addColorStop(0.62, '#e2e8f0');
+      hGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = hGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isCrash ? '#fb7185' : '#22d3ee';
+      ctx.lineWidth = 1.85;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.4, 10.0, 7.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#070b1a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0.4, 9.0, 6.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isCrash ? '#fda4af' : '#67e8f9';
+      if (isCrash) {
+        ctx.beginPath();
+        ctx.arc(-3.3, 0.2, 1.85, 0, Math.PI * 2);
+        ctx.arc(3.3, 0.2, 1.85, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const blink = Math.sin(tNow / 1200) > 0.975 ? 0.55 : 2.6;
+        ctx.beginPath();
+        ctx.ellipse(-3.3, 0.2, 1.65, blink, 0, 0, Math.PI * 2);
+        ctx.ellipse(3.3, 0.2, 1.65, blink, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawPlanet3D(px, py, r, cTop, cMid, cBot, hasRing, hasCraters, rotPhase) {
+      ctx.save();
+      ctx.translate(px, py);
+      if (rotPhase) ctx.rotate(Math.sin(rotPhase) * 0.06);
+
+      // Glow atmosfer & bayangan tepi 3D
+      const rimGlow = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.22);
+      rimGlow.addColorStop(0, 'rgba(125, 211, 252, 0.16)');
+      rimGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = rimGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      const pGrad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+      pGrad.addColorStop(0, cTop || '#93c5fd');
+      pGrad.addColorStop(0.55, cMid || '#2563eb');
+      pGrad.addColorStop(1, cBot || '#0f172a');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Pita atmosfer halus agar planet tidak polos/burik
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.18, r * 1.1, r * 0.22, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(0, r * 0.22, r * 1.1, r * 0.18, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (hasCraters) {
+        const craters = [
+          { x: -r * 0.24, y: -r * 0.16, cr: r * 0.15 },
+          { x: r * 0.26, y: r * 0.14, cr: r * 0.12 },
+          { x: -r * 0.06, y: r * 0.32, cr: r * 0.09 }
+        ];
+        craters.forEach(c => {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.cr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.26)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(c.x - c.cr * 0.12, c.y - c.cr * 0.12, c.cr * 0.85, Math.PI * 0.9, Math.PI * 1.9);
+          ctx.stroke();
+        });
+      }
+
+      // Bayangan sisi kanan-bawah untuk kedalaman 3D
+      const shadowSide = ctx.createRadialGradient(r * 0.45, r * 0.45, r * 0.2, r * 0.35, r * 0.35, r * 1.15);
+      shadowSide.addColorStop(0, 'rgba(2, 6, 23, 0)');
+      shadowSide.addColorStop(1, 'rgba(2, 6, 23, 0.42)');
+      ctx.fillStyle = shadowSide;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+
+      // Highlight kilau atas kiri
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+      ctx.lineWidth = Math.max(1.5, r * 0.045);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, Math.PI * 1.12, Math.PI * 1.62);
+      ctx.stroke();
+      ctx.restore();
+
+      if (hasRing) {
+        ctx.save();
+        ctx.rotate(-0.28);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
+        ctx.lineWidth = Math.max(2.2, r * 0.11);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.65, r * 0.38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = Math.max(1.1, r * 0.045);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.85, r * 0.44, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // UFO ala referensi ilustrasi piringan metalik + kubah kaca biru muda + lampu kuning
+    function drawReferenceUfo(ufoX, ufoY, ufoSc, tNow, beamBottomY) {
+      ctx.save();
+
+      // Sorot cahaya traktor lembut ke arah astronot di bawah
+      const beamGrad = ctx.createLinearGradient(ufoX, ufoY + 8 * ufoSc, ufoX, beamBottomY);
+      beamGrad.addColorStop(0, 'rgba(125, 211, 252, 0.32)');
+      beamGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.11)');
+      beamGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(ufoX - 22 * ufoSc, ufoY + 7 * ufoSc);
+      ctx.lineTo(ufoX - 64 * ufoSc, beamBottomY);
+      ctx.lineTo(ufoX + 64 * ufoSc, beamBottomY);
+      ctx.lineTo(ufoX + 22 * ufoSc, ufoY + 7 * ufoSc);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.translate(ufoX, ufoY);
+      ctx.scale(ufoSc, ufoSc);
+      ctx.rotate(Math.sin(tNow / 340) * 0.055);
+
+      // Bayangan jatuh di bawah piringan / bagian bawah UFO
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 34, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Kubah kaca biru muda di atas
+      const domeG = ctx.createRadialGradient(-6, -15, 2, 0, -9, 22);
+      domeG.addColorStop(0, '#e0f2fe');
+      domeG.addColorStop(0.52, '#7dd3fc');
+      domeG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = domeG;
+      ctx.beginPath();
+      ctx.arc(0, -6, 17.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Kilau kaca kubah
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(-2, -6, 12.5, Math.PI * 1.15, Math.PI * 1.55);
+      ctx.stroke();
+
+      // Piringan abu-abu metalik utama
+      const diskG = ctx.createLinearGradient(0, -8, 0, 14);
+      diskG.addColorStop(0, '#94a3b8');
+      diskG.addColorStop(0.45, '#64748b');
+      diskG.addColorStop(1, '#334155');
+      ctx.fillStyle = diskG;
+      ctx.beginPath();
+      ctx.moveTo(-48, 2);
+      ctx.quadraticCurveTo(-24, -8, 0, -8);
+      ctx.quadraticCurveTo(24, -8, 48, 2);
+      ctx.quadraticCurveTo(22, 13, 0, 13);
+      ctx.quadraticCurveTo(-22, 13, -48, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Garis panel & bayangan tengah piringan
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-44, 2.5);
+      ctx.quadraticCurveTo(0, 8.5, 44, 2.5);
+      ctx.stroke();
+
+      // Baris lampu kuning hangat di bibir atas piringan
+      for (let i = -3; i <= 3; i++) {
+        const lx = i * 9.5;
+        const ly = -1.5 + Math.abs(i) * 0.45;
+        const pulse = 0.78 + 0.22 * Math.sin(tNow / 180 + i);
+        ctx.fillStyle = 'rgba(253, 224, 71, ' + pulse.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 3.2, 2.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Lampu kuning bawah & kisi ventilasi gelap
+      const bottomLights = [-22, -10, 10, 22];
+      bottomLights.forEach((bx, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? '#facc15' : '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(bx, 7.5, 3.4, 2.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-5, 5.5, 10, 3.5);
+
+      ctx.restore();
+    }
+
+    
+    function drawDetailedMoonOrPlanet(cx, cy, r, tNow, opts) {
+      const _o = opts || {};
+      const _spr = _o.spriteKey ? __elvoraSprites[_o.spriteKey] : null;
+      if (_spr) {
+        ctx.save();
+        const isMoon = _o.spriteKey === 'moon';
+        const isRing = _o.spriteKey === 'planetRing';
+        const _curPhase = (typeof phase !== 'undefined') ? phase : ''; const flyAmt = (_curPhase === 'flying') ? Math.min(1, Math.max(0, (parseFloat(typeof mult !== 'undefined' ? mult : 1) - 1) / 5)) : 0;
+
+        // Gerak parallax ruang angkasa saat astronot melesat terbang
+        var _cw = (typeof canvas !== 'undefined' && canvas && canvas._cssW) ? canvas._cssW : ((typeof canvas !== 'undefined' && canvas && canvas.width) ? canvas.width : 360);
+        var parallaxX = isMoon ? 0 : (cx < _cw * 0.5 ? -flyAmt * 14 : flyAmt * 14);
+        const parallaxY = isMoon ? 0 : (flyAmt * 28 + Math.sin((tNow || 0) / 1300 + cx * 0.02) * 5);
+        const depthPulse = isMoon
+          ? (1 + Math.sin((tNow || 0) / 850) * 0.02)
+          : (1 + Math.sin((tNow || 0) / 1200 + cx * 0.01) * 0.045);
+
+        const sz = r * (_o.spriteScale || 2.8) * depthPulse;
+        ctx.translate(cx + parallaxX, cy + parallaxY);
+
+        // Aura atmosfer 3D di belakang planet/bulan
+        const haloR = sz * 0.58;
+        const halo = ctx.createRadialGradient(0, 0, haloR * 0.42, 0, 0, haloR);
+        halo.addColorStop(0, _o.glowColor || 'rgba(139, 92, 246, 0.26)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotasi berputar berkelanjutan (planet bulat muter 360 derajat penuh, planet cincin berayun 3D halus)
+        ctx.save();
+        if (isRing) {
+          const tilt = Math.sin((tNow || 0) / 1100) * 0.16;
+          const wobbleScaleX = 1 - Math.abs(Math.sin((tNow || 0) / 1600)) * 0.06;
+          ctx.rotate(tilt);
+          ctx.scale(wobbleScaleX, 1);
+          ctx.drawImage(_spr, -sz / 2, -sz / 2, sz, sz);
+        } else if (isMoon) {
+          // Bulan tidak diputar agar tidak terlihat lonjong; digambar dalam clipping lingkaran 1:1 + denyut cahaya biru halus
+          const moonR = sz * 0.48;
+          const pulseGlow = 0.24 + Math.sin((tNow || 0) * 0.0022) * 0.08;
+          const rimGrad = ctx.createRadialGradient(0, 0, moonR * 0.85, 0, 0, moonR * 1.25);
+          rimGrad.addColorStop(0, 'rgba(56, 189, 248, ' + pulseGlow.toFixed(3) + ')');
+          rimGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = rimGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, moonR * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, moonR, 0, Math.PI * 2);
+          ctx.clip();
+          const _nw = _spr.naturalWidth || 1;
+          const _nh = _spr.naturalHeight || 1;
+          const _scaleCover = Math.max((moonR * 2) / _nw, (moonR * 2) / _nh);
+          const _dw = _nw * _scaleCover;
+          const _dh = _nh * _scaleCover;
+          ctx.drawImage(_spr, -_dw / 2, -_dh / 2, _dw, _dh);
+          ctx.restore();
+        } else {
+          const spinDir = _o.rotDir || 1;
+          const spinAngle = ((tNow || 0) * 0.00045 * spinDir) % (Math.PI * 2);
+          ctx.rotate(spinAngle);
+          ctx.drawImage(_spr, -sz / 2, -sz / 2, sz, sz);
+        }
+        ctx.restore();
+
+        // Bayangan sabit 3D tetap di sisi kanan-bawah agar rotasi planet terlihat bulat 3D nyata
+        const shadeR = sz * (isRing ? 0.31 : 0.43);
+        const shadeGrad = ctx.createRadialGradient(-shadeR * 0.35, -shadeR * 0.35, shadeR * 0.25, 0, 0, shadeR);
+        shadeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+        shadeGrad.addColorStop(0.68, 'rgba(10, 5, 28, 0.04)');
+        shadeGrad.addColorStop(1, 'rgba(8, 3, 22, 0.42)');
+        ctx.fillStyle = shadeGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, shadeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+        return;
+      }
+      const o = opts || {};
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const glow = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.32);
+      glow.addColorStop(0, o.glowColor || 'rgba(56, 189, 248, 0.22)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (o.ring) {
+        ctx.save();
+        ctx.rotate(-0.26);
+        ctx.strokeStyle = o.ringColor || 'rgba(192, 132, 252, 0.55)';
+        ctx.lineWidth = Math.max(1.5, r * 0.14);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.56, r * 0.35, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const bodyGrad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.08, 0, 0, r);
+      bodyGrad.addColorStop(0, o.hiColor || '#e0f2fe');
+      bodyGrad.addColorStop(0.45, o.midColor || '#38bdf8');
+      bodyGrad.addColorStop(0.84, o.lowColor || '#0369a1');
+      bodyGrad.addColorStop(1, o.shadowColor || '#082f49');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.12, -r * 0.24, r * 0.85, r * 0.2, -0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rot = ((tNow || 0) / 3800) * (o.rotDir || 1);
+      const craters = o.craters || [
+        { ax: -0.28, ay: -0.16, rad: 0.14 },
+        { ax: 0.24,  ay: -0.22, rad: 0.11 },
+        { ax: -0.06, ay: 0.22,  rad: 0.15 },
+        { ax: 0.34,  ay: 0.14,  rad: 0.10 }
+      ];
+      for (let i = 0; i < craters.length; i++) {
+        const cr = craters[i];
+        const ang = rot + i * 0.35;
+        const px = (cr.ax * Math.cos(ang) - cr.ay * Math.sin(ang)) * r;
+        const py = (cr.ax * Math.sin(ang) + cr.ay * Math.cos(ang)) * r * 0.84;
+        const crR = Math.max(1.4, r * cr.rad);
+
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.26)';
+        ctx.lineWidth = Math.max(0.8, crR * 0.14);
+        ctx.beginPath();
+        ctx.ellipse(px, py, crR, crR * 0.72, 0.12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const shadeGrad = ctx.createLinearGradient(-r * 0.25, -r * 0.25, r, r);
+      shadeGrad.addColorStop(0, 'rgba(2, 6, 23, 0)');
+      shadeGrad.addColorStop(0.65, 'rgba(2, 6, 23, 0.14)');
+      shadeGrad.addColorStop(1, 'rgba(2, 6, 23, 0.50)');
+      ctx.fillStyle = shadeGrad;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawAlignedUfo(ufoX, ufoY, sc, tNow, targetY) {
+      if (__elvoraSprites.ufo) {
+        const s = sc || 0.72;
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(ufoX, ufoY + 6 * s, ufoX, targetY);
+        beamGrad.addColorStop(0, 'rgba(125, 211, 252, 0.30)');
+        beamGrad.addColorStop(0.65, 'rgba(168, 85, 247, 0.09)');
+        beamGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(ufoX - 18 * s, ufoY + 4 * s);
+        ctx.lineTo(ufoX - 44 * s, targetY);
+        ctx.lineTo(ufoX + 44 * s, targetY);
+        ctx.lineTo(ufoX + 18 * s, ufoY + 4 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.translate(ufoX, ufoY);
+        ctx.rotate(Math.sin(tNow / 420) * 0.04);
+        const uw = 114 * s;
+        ctx.drawImage(__elvoraSprites.ufo, -uw / 2, -uw / 2, uw, uw);
+        ctx.restore();
+        return;
+      }
+      ctx.save();
+      const s = sc || 0.72;
+
+      const beamGrad = ctx.createLinearGradient(ufoX, ufoY + 6 * s, ufoX, targetY);
+      beamGrad.addColorStop(0, 'rgba(125, 211, 252, 0.28)');
+      beamGrad.addColorStop(0.65, 'rgba(168, 85, 247, 0.08)');
+      beamGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(ufoX - 16 * s, ufoY + 5 * s);
+      ctx.lineTo(ufoX - 42 * s, targetY);
+      ctx.lineTo(ufoX + 42 * s, targetY);
+      ctx.lineTo(ufoX + 16 * s, ufoY + 5 * s);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.translate(ufoX, ufoY);
+      ctx.scale(s, s);
+      ctx.rotate(Math.sin(tNow / 420) * 0.035);
+
+      const domeG = ctx.createRadialGradient(-4, -12, 2, 0, -6, 18);
+      domeG.addColorStop(0, '#f0f9ff');
+      domeG.addColorStop(0.55, '#7dd3fc');
+      domeG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = domeG;
+      ctx.beginPath();
+      ctx.arc(0, -5, 15, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      const diskG = ctx.createLinearGradient(0, -6, 0, 11);
+      diskG.addColorStop(0, '#cbd5e1');
+      diskG.addColorStop(0.5, '#64748b');
+      diskG.addColorStop(1, '#1e293b');
+      ctx.fillStyle = diskG;
+      ctx.beginPath();
+      ctx.moveTo(-40, 2);
+      ctx.quadraticCurveTo(-20, -6, 0, -6);
+      ctx.quadraticCurveTo(20, -6, 40, 2);
+      ctx.quadraticCurveTo(18, 11, 0, 11);
+      ctx.quadraticCurveTo(-18, 11, -40, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      for (let i = -3; i <= 3; i++) {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.ellipse(i * 8.2, -1 + Math.abs(i) * 0.35, 2.5, 1.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    
+    /* ELVORA-3D-SPRITES-START */
+    const __elvoraSprites = {};
+    (function loadElvora3DSprites() {
+      const files = {
+        astro: '/assets/astro.jpg?v=3p1',
+        astroFly: '/assets/astro_fly.jpg?v=3p1',
+        astroCrash: '/assets/astro_crash.jpg?v=3p1',
+        ufo: '/assets/ufo.jpg?v=3p1',
+        moon: '/assets/bluemoon.png?v=bm1',
+        planetRing: '/assets/planet_ring.jpg?v=3p1',
+        planetPurple: '/assets/planet_purple.jpg?v=3p1',
+        satelit: '/assets/satelit.png?v=4a1',
+        asteroid: '/assets/asteroid.png?v=4a1'
+      };
+      Object.keys(files).forEach((key) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const cw = img.naturalWidth || 512;
+            const ch = img.naturalHeight || 512;
+            const cropH = Math.floor(ch * 0.91);
+            const oc = document.createElement('canvas');
+            oc.width = cw;
+            oc.height = cropH;
+            const octx = oc.getContext('2d');
+            octx.drawImage(img, 0, 0, cw, cropH, 0, 0, cw, cropH);
+            const idata = octx.getImageData(0, 0, cw, cropH);
+            const d = idata.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const lum = Math.max(r, g, b);
+              if (lum < 20) {
+                d[i + 3] = 0;
+              } else if (lum < 46) {
+                d[i + 3] = Math.round(((lum - 20) / 26) * 255);
+              }
+            }
+            octx.putImageData(idata, 0, 0);
+            __elvoraSprites[key] = oc;
+          } catch (_) {
+            __elvoraSprites[key] = img;
+          }
+        };
+        img.src = files[key];
+      });
+    })();
+    /* ELVORA-3D-SPRITES-END */
+
+    const __elvoraAudio = {
+      ctx: null,
+      master: null,
+      padOsc1: null,
+      padOsc2: null,
+      padGain: null,
+      lastPhase: '',
+      lastCrashSeq: 0,
+      lastStepMs: 0,
+      stepIdx: 0,
+      isMuted() {
+        const sw = document.querySelector('#soundToggle, [data-sound-toggle], input[type="checkbox"][id*="sound" i], input[type="checkbox"][id*="suara" i]');
+        if (sw && typeof sw.checked === 'boolean') return !sw.checked;
+        if (typeof muted !== 'undefined') return Boolean(muted);
+        if (typeof soundEnabled !== 'undefined') return !soundEnabled;
+        return false;
+      },
+      ensureCtx() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return this.ctx;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        const ctx = new AC();
+        const master = ctx.createGain();
+        master.gain.value = 0.22;
+        master.connect(ctx.destination);
+
+        const padGain = ctx.createGain();
+        padGain.gain.value = 0.0001;
+        padGain.connect(master);
+
+        const padOsc1 = ctx.createOscillator();
+        const padOsc2 = ctx.createOscillator();
+        padOsc1.type = 'sine';
+        padOsc2.type = 'triangle';
+        padOsc1.frequency.value = 110;
+        padOsc2.frequency.value = 164.81;
+
+        const padFilter = ctx.createBiquadFilter();
+        padFilter.type = 'lowpass';
+        padFilter.frequency.value = 480;
+
+        padOsc1.connect(padFilter);
+        padOsc2.connect(padFilter);
+        padFilter.connect(padGain);
+        padOsc1.start();
+        padOsc2.start();
+
+        this.ctx = ctx;
+        this.master = master;
+        this.padGain = padGain;
+        this.padOsc1 = padOsc1;
+        this.padOsc2 = padOsc2;
+        return ctx;
+      },
+      playTone(freq, dur, type, vol, slideToFreq) {
+        const ctx = this.ensureCtx();
+        if (!ctx || this.isMuted()) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideToFreq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideToFreq), now + dur);
+        }
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol || 0.08, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      playCrashSfx() {
+        const ctx = this.ensureCtx();
+        if (!ctx || this.isMuted()) return;
+        const now = ctx.currentTime;
+        // Suara dentuman / down-sweep saat tertabrak
+        this.playTone(170, 0.45, 'sawtooth', 0.16, 42);
+        this.playTone(95, 0.55, 'sine', 0.20, 32);
+
+        const bufLen = Math.floor(ctx.sampleRate * 0.35);
+        const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.8);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(140, now + 0.35);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.18, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        noise.connect(filter);
+        filter.connect(ng);
+        ng.connect(this.master);
+        noise.start(now);
+      },
+      tick(curPhase, curMult, curSeq, nowMs) {
+        if (!this.ctx) return;
+        if (this.isMuted()) {
+          this.padGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
+          return;
+        }
+        if (curPhase === 'crashed' && (this.lastPhase !== 'crashed' || this.lastCrashSeq !== curSeq)) {
+          this.lastCrashSeq = curSeq;
+          this.playCrashSfx();
+        }
+        this.lastPhase = curPhase;
+
+        const tNowAudio = this.ctx.currentTime;
+        if (curPhase === 'flying') {
+          const mBoost = Math.min(1.6, Math.max(0, (parseFloat(curMult || 1) - 1) * 0.08));
+          const baseF = 130.81 * (1 + mBoost * 0.35); // C3 naik pelan
+          this.padOsc1.frequency.setTargetAtTime(baseF, tNowAudio, 0.12);
+          this.padOsc2.frequency.setTargetAtTime(baseF * 1.5, tNowAudio, 0.12);
+          this.padGain.gain.setTargetAtTime(0.14, tNowAudio, 0.12);
+
+          const stepInterval = Math.max(145, 250 - mBoost * 65);
+          if (!this.lastStepMs || (nowMs - this.lastStepMs) >= stepInterval) {
+            this.lastStepMs = nowMs;
+            const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63];
+            const n = notes[this.stepIdx % notes.length] * (1 + mBoost * 0.25);
+            this.stepIdx++;
+            this.playTone(n, 0.13, 'triangle', 0.055, n * 1.04);
+          }
+        } else if (curPhase === 'countdown' || curPhase === 'closed') {
+          this.padOsc1.frequency.setTargetAtTime(98.0, tNowAudio, 0.2); // G2 chill
+          this.padOsc2.frequency.setTargetAtTime(146.83, tNowAudio, 0.2); // D3
+          this.padGain.gain.setTargetAtTime(0.11, tNowAudio, 0.2);
+
+          if (!this.lastStepMs || (nowMs - this.lastStepMs) >= 520) {
+            this.lastStepMs = nowMs;
+            const chillNotes = [196.00, 246.94, 293.66, 246.94];
+            const n = chillNotes[this.stepIdx % chillNotes.length];
+            this.stepIdx++;
+            this.playTone(n, 0.22, 'sine', 0.045);
+          }
+        } else {
+          this.padGain.gain.setTargetAtTime(0.0001, tNowAudio, 0.15);
+        }
+      }
+    };
+
+    window.addEventListener('click', () => { if (!__elvoraAudio.ctx) __elvoraAudio.ensureCtx(); }, { once: true, passive: true });
+
+    function renderScene(tNow) {
+      syncElvoraHdCanvas();
+      if (document.hidden) return;
+      
+      // --- Mesin Backsound & SFX Ruang Angkasa (Web Audio API) ---
+
+      const w = (canvas && canvas._cssW) ? canvas._cssW : canvas.width;
+      const h = (canvas && canvas._cssH) ? canvas._cssH : canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Latar galaksi minimalis & halus
+      const neb = ctx.createRadialGradient(w * 0.5, h * 0.36, 12, w * 0.5, h * 0.36, Math.max(w, h) * 0.6);
+      neb.addColorStop(0, phase === 'crashed' ? 'rgba(225, 29, 72, 0.14)' : 'rgba(139, 92, 246, 0.12)');
+      neb.addColorStop(1, 'rgba(7, 11, 26, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, w, h);
+
+      const speedFactor = phase === 'flying' ? Math.min(2.2, 1 + (multiplier - 1) * 0.10) : 0.25;
+      ctx.fillStyle = '#ffffff';
+      if (Array.isArray(starLayers)) {
+        for (let l = 0; l < starLayers.length; l++) {
+          const layer = starLayers[l];
+          for (let i = 0; i < layer.length; i += 2) {
+            const s = layer[i];
+            s.x -= s.spd * speedFactor;
+            if (s.x < 0) { s.x = 1; s.y = Math.random() * 0.85; }
+            ctx.globalAlpha = 0.22 + 0.30 * Math.abs(Math.sin(tNow / 540 + s.ph));
+            ctx.beginPath();
+            ctx.arc(s.x * w, s.y * h, Math.max(0.8, s.r * 0.72), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      try { if (typeof __elvoraAudio !== 'undefined') __elvoraAudio.tick(phase, multiplier, roundSeq, tNow || performance.now()); } catch (_) {}
+      const isFly = phase === 'flying';
+      const isCrash = phase === 'crashed';
+      const isReady = !isFly && !isCrash;
+
+      // Planet latar berkawah & bertekstur 3D
+      drawDetailedMoonOrPlanet(w * 0.14, h * 0.42, Math.max(12, Math.min(w, h) * 0.044), tNow, {
+        hiColor: '#fde68a', midColor: '#d97706', lowColor: '#92400e', shadowColor: '#451a03',
+        glowColor: 'rgba(251, 191, 36, 0.24)', ring: true, ringColor: 'rgba(253, 230, 138, 0.45)',
+        spriteKey: 'planetRing', spriteScale: 2.65, rotDir: 0.7
+      });
+
+      drawDetailedMoonOrPlanet(w * 0.84, h * 0.62, Math.max(11, Math.min(w, h) * 0.040), tNow, {
+        hiColor: '#ddd6fe', midColor: '#8b5cf6', lowColor: '#5b21b6', shadowColor: '#2e1065',
+        glowColor: 'rgba(167, 139, 250, 0.24)', spriteKey: 'planetPurple', spriteScale: 2.35, rotDir: -0.6
+      });
+      // Elemen latar ruang angkasa tambahan (posisi bebas terukur)
+      if (typeof __elvoraSprites !== 'undefined' && __elvoraSprites.satelit) {
+        const satPhase = (tNow || 0) * 0.00028;
+        const satX = w * (0.50 + Math.sin(satPhase) * 0.34);
+        const satY = h * (0.25 + Math.cos(satPhase * 2) * 0.020);
+        ctx.save();
+        ctx.translate(satX, satY);
+        ctx.scale(2.35, 2.35);
+        ctx.rotate(Math.cos(satPhase) * 0.06);
+        const satSpr = __elvoraSprites.satelit;
+        const satSize = Math.max(11, Math.min(w, h) * 0.036);
+        const satGlow = ctx.createRadialGradient(0, 0, satSize * 0.15, 0, 0, satSize * 0.65);
+        satGlow.addColorStop(0, 'rgba(125, 211, 252, 0.22)');
+        satGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = satGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, satSize * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.drawImage(satSpr, -satSize / 2, -satSize / 2, satSize, satSize);
+        ctx.restore();
+      }
+      if (typeof __elvoraSprites !== 'undefined' && __elvoraSprites.asteroid) {
+        const tSec = (tNow || performance.now()) * 0.001;
+        if (!window.__elvoraAstState) {
+          window.__elvoraAstState = {
+            lastT: tSec,
+            active: false,
+            progress: 0,
+            duration: 2.8,
+            cooldown: 3.2,
+            startX: 0, startY: 0, endX: 0, endY: 0,
+            curve: 0, sizeMult: 1, spinAngle: 0, spinRate: 2.2
+          };
+        }
+        const st = window.__elvoraAstState;
+        let dt = tSec - st.lastT;
+        if (!Number.isFinite(dt) || dt < 0) dt = 0.016;
+        if (dt > 0.05) dt = 0.05;
+        st.lastT = tSec;
+
+        function pickNextAsteroid(cw, ch) {
+          const r1 = Math.random();
+          const r2 = Math.random();
+          const r3 = Math.random();
+          const r4 = Math.random();
+          const lane = Math.floor(r1 * 4);
+          let sx, sy, ex, ey;
+          if (lane === 0) {
+            // Kanan atas -> kiri bawah (melewati batas layar)
+            sx = cw * 1.12;
+            sy = ch * (0.06 + r2 * 0.24);
+            ex = cw * -0.12;
+            ey = ch * (0.68 + r3 * 0.24);
+          } else if (lane === 1) {
+            // Kiri atas -> kanan bawah
+            sx = cw * -0.12;
+            sy = ch * (0.08 + r2 * 0.22);
+            ex = cw * 1.12;
+            ey = ch * (0.66 + r3 * 0.24);
+          } else if (lane === 2) {
+            // Atas kanan -> bawah kiri
+            sx = cw * (0.65 + r2 * 0.32);
+            sy = ch * -0.10;
+            ex = cw * (0.05 + r3 * 0.35);
+            ey = ch * 1.05;
+          } else {
+            // Atas kiri -> bawah kanan
+            sx = cw * (0.08 + r2 * 0.30);
+            sy = ch * -0.10;
+            ex = cw * (0.62 + r3 * 0.32);
+            ey = ch * 1.05;
+          }
+          st.startX = sx;
+          st.startY = sy;
+          st.endX = ex;
+          st.endY = ey;
+          st.curve = (r4 - 0.5) * Math.min(cw, ch) * 0.06;
+          st.duration = 2.4 + Math.random() * 1.4;
+          st.sizeMult = 0.65 + Math.random() * 0.75;
+          st.spinRate = (Math.random() > 0.5 ? 1 : -1) * (1.5 + Math.random() * 2.2);
+          st.spinAngle = Math.random() * Math.PI * 2;
+          st.progress = 0;
+          st.active = true;
+        }
+
+        if (!st.active) {
+          st.cooldown -= dt;
+          if (st.cooldown <= 0) {
+            pickNextAsteroid(w, h);
+          }
+        } else {
+          st.progress += dt / Math.max(0.8, st.duration);
+          st.spinAngle += st.spinRate * dt;
+          if (st.progress >= 1) {
+            st.active = false;
+            // Jeda acak bervariasi (ada yang agak lama, ada yang sedang)
+            st.cooldown = 2.5 + Math.random() * 7.0;
+          } else {
+            const p = st.progress;
+            const astX = st.startX + (st.endX - st.startX) * p + Math.sin(p * Math.PI) * st.curve;
+            const astY = st.startY + (st.endY - st.startY) * p;
+            const astSize = Math.max(12, Math.min(w, h) * 0.038) * 2.25 * st.sizeMult;
+            const tailAngle = Math.atan2(st.startY - st.endY, st.startX - st.endX);
+
+            ctx.save();
+            ctx.translate(astX, astY);
+            ctx.rotate(tailAngle);
+            const flameLen = astSize * 1.05;
+            const flameGrad = ctx.createLinearGradient(-astSize * 0.15, 0, flameLen, 0);
+            flameGrad.addColorStop(0, 'rgba(255, 251, 235, 0.92)');
+            flameGrad.addColorStop(0.28, 'rgba(251, 146, 60, 0.72)');
+            flameGrad.addColorStop(0.68, 'rgba(239, 68, 68, 0.34)');
+            flameGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.fillStyle = flameGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, -astSize * 0.34);
+            ctx.quadraticCurveTo(flameLen * 0.55, -astSize * 0.24, flameLen, 0);
+            ctx.quadraticCurveTo(flameLen * 0.55, astSize * 0.24, 0, astSize * 0.34);
+            ctx.closePath();
+            ctx.fill();
+
+            const sparkCount = 12;
+            for (let i = 0; i < sparkCount; i++) {
+              const seed = i * 1.73 + (tSec * 4.5);
+              const pProg = ((seed % 1) + 1) % 1;
+              const px = pProg * flameLen * 0.92;
+              const py = Math.sin(seed * 3.7) * astSize * (0.14 + pProg * 0.28);
+              const pr = Math.max(1.2, (1 - pProg) * (astSize * 0.095));
+              ctx.globalAlpha = Math.max(0, (1 - pProg) * 0.88);
+              ctx.fillStyle = pProg < 0.45 ? '#fde047' : (pProg < 0.78 ? '#fb923c' : '#f87171');
+              ctx.beginPath();
+              ctx.arc(px, py, pr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(astX, astY);
+            ctx.rotate(st.spinAngle);
+            ctx.drawImage(__elvoraSprites.asteroid, -astSize / 2, -astSize / 2, astSize, astSize);
+            ctx.restore();
+          }
+        }
+      }
+
+
+      // Bulan berkawah di bawah dengan jarak aman dari astronot
+      if (isFly || isReady) {
+        const moonX = w * 0.50;
+        const flyProgress = isFly ? Math.min(1, Math.max(0, (parseFloat(typeof mult !== 'undefined' ? mult : 1) - 1) / 4.5)) : 0;
+        const moonY = isFly ? (h * 0.87 + flyProgress * h * 0.25) : h * 0.86;
+        const moonR = Math.min(w * 0.105, 30);
+        drawDetailedMoonOrPlanet(w * 0.50, isFly ? (h * 1.06 + flyProgress * h * 0.24) : (h * 1.03 + Math.sin((tNow || 0) * 0.0015) * 2.5), Math.min(w * 0.28, 86), tNow, {
+          hiColor: '#e0f2fe', midColor: '#0284c7', lowColor: '#075985', shadowColor: '#082f49',
+          glowColor: 'rgba(56, 189, 248, 0.25)', spriteKey: 'moon', spriteScale: 3.85, noSpin: true, rotDir: 1
+        });
+      }
+
+      // Posisi astronot: sejajar dengan UFO & bulan saat nunggu, berjarak dari bulan saat terbang, turun halus saat nabrak
+      const elapsedCrash = isCrash ? Math.max(0, tNow - (crashAtMs || tNow)) : 0;
+      const dropY = isCrash ? Math.min(34, (elapsedCrash / 1300) * 34) : 0;
+
+      const ax = isFly
+        ? w * 0.50 + Math.cos(tNow / 420) * 10
+        : w * 0.50;
+      const ay = isCrash
+        ? Math.min(h * 0.72, h * 0.52 + dropY + Math.sin(tNow / 260) * 3.0)
+        : (isFly
+          ? Math.min(h * 0.56, h * 0.47 + Math.sin(tNow / 240) * 8.0)
+          : Math.min(h * 0.67, h * 0.61 + Math.sin(tNow / 280) * 2.5));
+
+      window.__astroScreenPos = { x: ax, y: ay };
+
+      if (isReady) {
+        const ufoX = ax + Math.sin(tNow / 460) * 3;
+        const ufoY = Math.max(46, ay - 96 + Math.cos(tNow / 340) * 3.0);
+        drawAlignedUfo(ufoX, ufoY, 0.82, tNow, ay - 18);
+      }
+
+      if (isFly) {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.16, h * 0.78);
+        ctx.quadraticCurveTo(w * 0.34, h * 0.64, ax - 10, ay + 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      const isTossingNow = (typeof activeBet === 'number' && activeBet > 0) && (typeof cashTossUntil === 'number') && (tNow < cashTossUntil);
+
+      // Lembaran uang dirapikan & dikecilkan agar pas dengan ukuran badan astronot
+      if (isTossingNow && Math.random() < 0.58 && flyingBills.length < 18) {
+        const ang = -Math.PI * 0.55 + Math.random() * Math.PI * 0.75;
+        const spd = 0.9 + Math.random() * 1.45;
+        flyingBills.push({
+          x: ax + 6 + (Math.random() - 0.5) * 4,
+          y: ay + 2 + (Math.random() - 0.5) * 4,
+          vx: Math.cos(ang) * spd + 0.45,
+          vy: Math.sin(ang) * spd - 0.55,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.12,
+          w: 6.2 + Math.random() * 0.8,
+          h: 3.2 + Math.random() * 0.4,
+          life: 1,
+          phaseOffset: Math.random() * Math.PI * 2,
+          tone: Math.floor(Math.random() * 3)
+        });
+      }
+
+      for (let i = flyingBills.length - 1; i >= 0; i--) {
+        const b = flyingBills[i];
+        const flutter = Math.sin(tNow / 145 + (b.phaseOffset || 0)) * 0.32;
+        b.x += b.vx * 0.97 + flutter;
+        b.y += b.vy * 0.96 + 0.12;
+        b.vx *= 0.98;
+        b.vy = b.vy * 0.98 + 0.02;
+        b.rot += b.vRot + flutter * 0.025;
+        b.life -= 0.012;
+        if (b.life <= 0 || b.x < -25 || b.x > w + 25 || b.y > h + 25) {
+          flyingBills.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, b.life * 1.15));
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot);
+        ctx.fillStyle = b.tone === 0 ? '#22c55e' : (b.tone === 1 ? '#16a34a' : '#eab308');
+        ctx.beginPath();
+        ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 1.2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const astroState = isCrash ? 'crashed' : (isFly ? 'flying' : 'ready');
+      const astroScale = Math.min(1.22, Math.max(0.98, (h / 320) * 1.15));
+
+      // Parasut terbuka di belakang/atas bahu astronot saat terjun ke bawah
+      if (isCrash) {
+        const chuteOpen = Math.min(1, elapsedCrash / 340);
+        const chuteScale = 0.35 + chuteOpen * 0.70;
+        const chuteRx = 32 * chuteScale;
+        const chuteY = Math.max(28 + chuteRx * 0.5, ay - 41 * astroScale);
+        const swingX = Math.sin(tNow / 260) * 3.5;
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, chuteOpen * 1.2);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+        ctx.lineWidth = 1.1;
+        const pts = [-0.85, -0.32, 0.32, 0.85];
+        for (let k = 0; k < pts.length; k++) {
+          const px = ax + swingX + pts[k] * chuteRx;
+          ctx.beginPath();
+          ctx.moveTo(ax + (k < 2 ? -9 * astroScale : 9 * astroScale), ay - 8 * astroScale);
+          ctx.lineTo(px, chuteY);
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(ax + swingX, chuteY, chuteRx, Math.PI, 0);
+        ctx.quadraticCurveTo(ax + swingX, chuteY - 6 * chuteScale, ax + swingX - chuteRx, chuteY);
+        ctx.closePath();
+        const chuteGrad = ctx.createLinearGradient(ax + swingX - chuteRx, chuteY - chuteRx, ax + swingX + chuteRx, chuteY);
+        chuteGrad.addColorStop(0, '#22d3ee');
+        chuteGrad.addColorStop(0.5, '#a855f7');
+        chuteGrad.addColorStop(1, '#f43f5e');
+        ctx.fillStyle = chuteGrad;
+        ctx.fill();
+        ctx.restore();
+      }
+      if (typeof drawCyberAstronaut === 'function') {
+        drawCyberAstronaut(ax, ay, astroScale, tNow, astroState, isTossingNow);
+      }
+
+      
+    }
+
+    // Loop utama game
+    let lastTick = performance.now();
+    function tick(now) {
+      try {
+
+      const dt = Math.min(0.08, Math.max(0.001, (now - lastTick) / 1000));
+      lastTick = now;
+
+      if (phase === 'flying') {
+        const rate = 0.09 + Math.pow(Math.max(0, multiplier - 1), 0.72) * 0.048;
+        multiplier = Number((multiplier + rate * dt * 6.2).toFixed(2));
+        document.getElementById('multDisplay').textContent = formatMult(multiplier);
+
+        if (Math.random() < 0.14 && cashedCount < playersCount - 40) {
+          cashedCount += 1;
+          cashedSum += (2000 + Math.floor(Math.random() * 25000));
+          document.getElementById('cashedCount').textContent = String(cashedCount);
+          document.getElementById('cashedSum').textContent = formatRp(cashedSum);
+        }
+
+        if (autoHalfEnabled && !halfCashedDone && activeBet > 0 && multiplier >= autoHalfTarget) {
+          cashout(0.5);
+        }
+        if (autoFullEnabled && !fullCashedDone && activeBet > 0 && multiplier >= autoFullTarget) {
+          cashout(1);
+        }
+
+        if (activeBet > 0 && !fullCashedDone) {
+          if (!window.__elvoraLastUiMs || (now - window.__elvoraLastUiMs) >= 100) {
+            window.__elvoraLastUiMs = now;
+            updateUI();
+          }
+        }
+
+        if (window.__elvoraForceCrashTrigger) {
+          window.__elvoraForceCrashTrigger = false;
+          enterCrashedPhase();
+        } else if (multiplier >= crashPoint) {
+          enterCrashedPhase();
+        }
+      }
+
+              renderScene(now);
+      } catch (e) {
+        console.warn('Spaceman frame warning:', e);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Sinkronisasi kontrol port 3003 & /api/game-director
+    async function pollDirector() {
+      const urls = ['/api/game-director', 'http://localhost:3003/api/game-director'];
+      for (let i = 0; i < urls.length; i++) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(() => ctrl.abort(), 500) : null;
+        try {
+          const r = await fetch(urls[i], Object.assign({ cache: 'no-store' }, ctrl ? { signal: ctrl.signal } : {}));
+          if (r && r.ok) {
+            const data = await r.json();
+            if (data && data.ok && data.director) {
+              dirState = data.director;
+              const seq = Number(data.director.forceCrashSeq || 0);
+              if (lastForceSeq === null) {
+                lastForceSeq = seq;
+              } else if (seq > lastForceSeq) {
+                lastForceSeq = seq;
+                if (phase === 'flying') window.__elvoraForceCrashTrigger = true;
+              }
+              break;
+            }
+          }
+        } catch (_) {
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+      }
+    }
+
+    syncWallet(balance, true);
+    enterCountdown();
+    requestAnimationFrame(tick);
+    setInterval(pollDirector, 750);
+    pollDirector();
+  })();
+  </script>
+</body>
+</html>
